@@ -687,6 +687,11 @@ const STEPS=[
 ];
 const guide=$('#guide');
 function renderGuide(){
+  if(L.free){ // exploración libre: sin indicaciones, solo el acceso al Reto 1
+    guide.classList.remove('min');
+    guide.innerHTML=`<div class="g-head"><span class="eyebrow">Exploración libre</span></div><button class="btn ready" id="gGo">Ir al Reto 1</button>`;
+    $('#gGo').onclick=()=>{ sfx.click(); enterElev(); };
+    return; }
   const s=STEPS[L.step];
   // Jerarquía: paso → título → TU TAREA (acción) → concepto → progreso → botón. "Ocultar" deja visibles título, progreso y botones.
   guide.classList.toggle('min',!!L.guideMin);
@@ -756,9 +761,11 @@ function syncStep4Sliders(){ const r=L.lastRun; if(!r) return; syncParamRanges()
 function updPInfo(){ const r=L.lastRun; if(!r) return; const html=`Movimiento guardado: sale de <b class="mono">x = ${fmt(r.x0World-L.originX)} m</b> con <b class="mono">v = ${fmt(r.v)} m/s</b>. Mover el <b>origen</b> solo cambia los números; mover los <b>sliders</b> cambia el movimiento (las marcas blancas se mueven).`; const el=$('#pInfo'); if(el.innerHTML!==html) el.innerHTML=html; }
 function finishTutorial(){
   L.finished=true;
-  showModal({ center:true, tone:'good', eyebrow:'Tutorial completado', title:'Ya sabes leer x(t)',
-    html:'<p>La <b>altura</b> de la gráfica te dice dónde está el objeto y la <b>pendiente</b> te dice su velocidad. Ahora vas a usar esto para controlar un ascensor real.</p>',
-    actions:[{label:'Ir al Reto 1',onClick:enterElev},{label:'Repetir tutorial',ghost:true,onClick:()=>{ L.ok=[false,false,false,false]; L.dragDist=0; L.originX=-1.6; L.lastTrace=null; L.lastRun=null; setStep(0); }}] });
+  showModal({ center:true, focus:true, tone:'good', eyebrow:'Tutorial completado', title:'Ya sabes leer x(t)',
+    html:'<p>La <b>altura</b> de la gráfica te dice dónde está el objeto y la <b>pendiente</b> te dice su velocidad. Ahora vas a usar esto para controlar un ascensor real.</p><p>Si prefieres, puedes <b>seguir explorando el laboratorio libremente</b> y avanzar al Reto 1 cuando estés listo.</p>',
+    actions:[{label:'Ir al Reto 1',onClick:enterElev},{label:'Seguir explorando',ghost:true,onClick:()=>{ L.free=true; renderGuide(); }},{label:'Repetir tutorial',ghost:true,onClick:repeatTutorial}] });
+}
+function repeatTutorial(){ L.free=false; L.ok=[false,false,false,false]; L.dragDist=0; L.originX=-1.6; L.lastTrace=null; L.lastRun=null; setStep(0);
 }
 // sliders tutorial
 const px0=$('#px0'), pv=$('#pv');
@@ -865,6 +872,7 @@ sndBtn.onclick=()=>{ SIG.on=!SIG.on; try{ localStorage.setItem('nexora.guiaSonor
 syncSnd();
 function activeTarget(){
   if(S.mode!=='lab' || GR.held || ptr.active || !$('#modal').hidden) return null;
+  if(L.free) return null; // exploración libre: sin flechas guía
   if(L.step===0 && !L.ok[0]) return {obj:cart,y:.5,name:'Carrito'};
   if(L.step===1 && !L.ok[1] && !L.motion) return {obj:btnGroup,y:.34,name:'Botón rojo'};
   if(L.step===3 && L.originAtStep!=null && Math.abs(L.originX-L.originAtStep)<=.15 && !L.motion) return {obj:origin,y:.64,name:'Origen x = 0'};
@@ -1358,10 +1366,30 @@ function buildDowntown(I){
   [-1,1].forEach(side=>{ box(L,.15,4,CITY.walkM,xm,.075,zc+side*6.05,downtown,false); box(L,.17,.2,CITY.curbM,xm,.085,zc+side*4.05,downtown,false);
     for(let x=26;x<X1;){ const d=11+R()*9, w=9+R()*7, h=16+R()*26; box(d-1.2,h,w,CITY.down[Math.floor(R()*CITY.down.length)],x+d/2,h/2,zc+side*(8.3+w/2),downtown,false); x+=d; }
     for(let x=30;x<X1;x+=32){ box(.12,5,.12,CITY.pole,x,2.5,zc+side*4.6,downtown,false); box(.12,.08,1.2,CITY.pole,x,4.95,zc+side*4.05,downtown,false); box(.25,.08,.5,CITY.headM,x,4.9,zc+side*3.55,downtown,false); } });
+  buildRoadblock(I);
+}
+/* Avenida cerrada por remodelación más adelante del cruce: barreras, escombros, conos y letrero de desvío */
+const BLOCK_D=40;
+function buildRoadblock(I){
+  const zb=-(I+BLOCK_D), k=INTER.indexOf(I)+1, g=new THREE.Group(); downtown.add(g);
+  const stripe=canvasTex(256,64,(c,w,h)=>{ c.fillStyle='#f4f1ea'; c.fillRect(0,0,w,h); c.fillStyle='#e0412f'; for(let x=-h;x<w;x+=48){ c.beginPath(); c.moveTo(x,h); c.lineTo(x+24,h); c.lineTo(x+24+h,0); c.lineTo(x+h,0); c.closePath(); c.fill(); } });
+  const barM=new THREE.MeshStandardMaterial({map:stripe.tex,roughness:.7}), lampM=new THREE.MeshBasicMaterial({color:'#ffb547',toneMapped:false});
+  [-2.65,0,2.65].forEach(x=>{ box(2.5,.85,.45,barM,x,.425,zb,g); cyl(.07,.06,lampM,x,.9,zb,g,10); });
+  [-1,1].forEach(sd=>{ box(.45,.85,3.6,barM,sd*6.05,.575,zb,g); }); // vallas sobre las aceras: tampoco se puede pasar por ahí
+  const coneM=M('#ff7a1a',{roughness:.6}), coneW=new THREE.MeshBasicMaterial({color:'#f4f1ea'});
+  [-3,-1.5,0,1.5,3].forEach(x=>{ const cn=new THREE.Mesh(new THREE.ConeGeometry(.2,.62,14),coneM); cn.position.set(x,.31,zb+3.2); cn.castShadow=true; g.add(cn); const r=new THREE.Mesh(new THREE.CylinderGeometry(.115,.135,.08,14),coneW); r.position.set(x,.36,zb+3.2); g.add(r); });
+  const rubble=[M('#7d7368',{roughness:1}),M('#8f8a83',{roughness:1}),M('#6b5a48',{roughness:1})], RR=rng(91+I);
+  for(let i=0;i<14;i++){ const m=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+RR()*.6,0),rubble[i%3]); m.position.set(-3.6+RR()*7.2,.2+RR()*.3,zb-1.5-RR()*7); m.rotation.set(RR()*3,RR()*3,RR()*3); m.scale.y=.6; g.add(m); }
+  { const mound=new THREE.Mesh(new THREE.SphereGeometry(2.6,12,8,0,Math.PI*2,0,Math.PI/2),rubble[2]); mound.scale.set(1.2,.55,1); mound.position.set(.8,0,zb-6); g.add(mound); }
+  [-2.2,2.2].forEach(x=>box(.1,2.6,.1,CITY.pole,x,1.3,zb+.6,g,false));
+  const st=canvasTex(1024,320,(c,w,h)=>{ c.fillStyle='#ff9a1f'; rr(c,0,0,w,h,24); c.fill(); c.strokeStyle='#1b1206'; c.lineWidth=14; rr(c,10,10,w-20,h-20,18); c.stroke();
+    c.fillStyle='#1b1206'; c.textAlign='center'; c.textBaseline='middle'; c.font='800 120px "Chakra Petch", sans-serif'; c.fillText('VÍA CERRADA',w/2,118);
+    c.font='600 56px "IBM Plex Sans", sans-serif'; c.fillText(`Remodelación · Desvío por la Calle ${k}`,w/2,238); });
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(4.6,1.44),new THREE.MeshBasicMaterial({map:st.tex})); sign.position.set(0,2.35,zb+.66); g.add(sign);
 }
 
 const D={state:'off'};
-function resetDrive(){ Object.assign(D,{head:0,Xs:0,Zs:0,stop:null,turn:null,uiT:0,state:'intro',phase:1,seg:1,s:0,x:0,v:0,a:0,t:0,trace:[[0,0]],xtrace:[[0,0]],route:[[0,0,0]],quizErr:0,parkErr:0,cruise:false,cruiseT:0,cruiseDone:false,I:null,Ik:0,crossQ:false,crossT:null,aUsed:{},lock:false,P:null,hold:{w:false,s:false},tEnd:null,board:0,wasMoving:false,turnY:null,turnX:null,dist:0,brakeStart:null}); }
+function resetDrive(){ Object.assign(D,{block:null,head:0,Xs:0,Zs:0,stop:null,turn:null,uiT:0,state:'intro',phase:1,seg:1,s:0,x:0,v:0,a:0,t:0,trace:[[0,0]],xtrace:[[0,0]],route:[[0,0,0]],quizErr:0,parkErr:0,cruise:false,cruiseT:0,cruiseDone:false,I:null,Ik:0,crossQ:false,crossT:null,aUsed:{},lock:false,P:null,hold:{w:false,s:false},tEnd:null,board:0,wasMoving:false,turnY:null,turnX:null,dist:0,brakeStart:null}); }
 const dAcc=$('#dAcc');
 dAcc.addEventListener('input',()=>{ $('#odAcc').textContent=fmt(+dAcc.value,1)+' m/s²'; });
 function bindPedal(id,k){ const b=$(id); const on=e=>{ audio(); D.hold[k]=true; b.classList.add('on'); e.preventDefault(); }; const off=()=>{ if(D.hold) D.hold[k]=false; b.classList.remove('on'); };
@@ -1370,7 +1398,7 @@ bindPedal('#pedW','w'); bindPedal('#pedS','s');
 
 const PH={
   1:{tag:'Reto 2 · Avenida principal',title:'Avanza por la avenida',obj:'Mantén W para acelerar. Al llegar a 30 km/h se activa la conducción automática a 32 km/h. Mira la velocidad en el tablero y la gráfica v(t) en este panel.'},
-  2:{tag:'Reto 2.2 · Falla de la conducción automática',title:'Modo manual: frena y vuelve',obj:'La conducción automática no tomó el giro. Mantén S para frenar hasta detenerte. Suelta, y vuelve a mantener S para ir en reversa hasta la zona verde antes del cruce. Para detener la reversa usa W.'},
+  2:{tag:'Reto 2.2 · Vía cerrada por remodelación',title:'Frena y devuélvete',obj:'Más adelante la avenida está cerrada por remodelación: no puedes seguir. Mantén S para frenar hasta detenerte. Suelta, y vuelve a mantener S para ir en reversa hasta la zona verde antes del cruce, donde tomarás el desvío. Para detener la reversa usa W.'},
   3:{tag:'Reto 2.2 · Vía correcta',title:'Controla la aceleración',obj:'Elige un valor en el mando de aceleración y mantén W. Prueba al menos dos valores distintos y compara la inclinación de v(t). Llega a 30 km/h.'},
   4:{tag:'Reto 2.2 · Llegada',title:'Estaciona en tu trabajo',obj:'Frena con S para detenerte dentro de la zona verde frente al parqueadero. El freno aplica una desaceleración constante de 3 m/s².'},
 };
@@ -1378,7 +1406,7 @@ function setPhaseUI(){ const p=PH[D.phase]; $('#dTag').textContent=p.tag; $('#dT
 function dStatus(){
   const kmh=D.v*KMH; let t='', ok=false;
   if(D.state==='turning'){ t=`Conducción automática: girando a la derecha hacia la Calle ${D.Ik}…`; }
-  else if(D.phase===1){ if(!D.cruise&&!D.cruiseDone) t=`Velocidad: ${fmt(Math.max(0,kmh),0)} de 30 km/h`; else if(D.I==null) t=`Conducción automática a 32 km/h · ${fmt(Math.min(D.cruiseT,5),1)} de 5 s con v(t) horizontal`; else t=`Conducción automática · giro en la Calle ${D.Ik} en ${Math.max(0,Math.round(D.I-D.s))} m`; }
+  else if(D.phase===1){ if(!D.cruise&&!D.cruiseDone) t=`Velocidad: ${fmt(Math.max(0,kmh),0)} de 30 km/h`; else if(D.I==null) t=`Conducción automática a 32 km/h · ${fmt(Math.min(D.cruiseT,5),1)} de 5 s con v(t) horizontal`; else t='Conducción automática · sigue recto por la avenida'; }
   else if(D.phase===2){ const d=D.s-D.stop; t= Math.abs(d)<=4 ? (D.v===0?'Estás detenido antes del cruce.':'Estás en la zona: detente (v = 0).') : `Zona antes del cruce: ${fmt(Math.abs(d),0)} m ${d>0?'atrás':'adelante'}`; ok=Math.abs(d)<=4; }
   else if(D.phase===3){ const used=Object.entries(D.aUsed).filter(([k,v])=>v>=.8).map(([k])=>fmt(+k,1)); t=`Valores probados: ${used.length?used.join(' · ')+' m/s²':'ninguno'} (${Math.min(used.length,2)}/2) · ${fmt(Math.max(0,kmh),0)}/30 km/h`; }
   else if(D.phase===4){ const d=D.P-D.s; t= Math.abs(d)<=4 ? 'Dentro de la zona: detente.' : `Zona de parqueo: ${fmt(Math.abs(d),0)} m ${d>0?'adelante':'atrás'}`; ok=Math.abs(d)<=4; }
@@ -1396,7 +1424,7 @@ function askQ1(){
       {label:'Que el vehículo está frenando',why:'Al frenar, v(t) bajaría hacia cero. Aquí se mantiene en 32 km/h.'}],
     right:'Correcto. Una recta horizontal <b>por encima de cero</b> es velocidad constante (32 km/h), no reposo. Estar detenido implica v = 0: la recta estaría sobre el eje t.',
     onWrong:(op)=>{ D.quizErr++; if(op&&op.cmp){ const cv=$('#cmpG'); if(cv) drawGraph(cv,{t0:0,t1:10,y0:-5,y1:45,scale:1.6,yLabel:'v (km/h)',tLabel:'t (s)',series:[{pts:[[0,32],[10,32]],color:'#5ee0ff',width:4},{pts:[[0,0],[10,0]],color:'#ffb547',width:4}],legend:[{label:'Vehículo a 32 km/h',color:'#5ee0ff'},{label:'Vehículo detenido (0 km/h)',color:'#ffb547'}],legendTop:60}); } },
-    afterRight:[{label:'Continuar el recorrido',onClick:()=>{ const k=INTER.findIndex(I=>I>D.s+28); D.I=INTER[k]; D.Ik=k+1; buildDowntown(D.I); toast(`GPS: tu trabajo queda por la Calle ${D.Ik}. La conducción automática girará a la derecha en ${Math.round(D.I-D.s)} m.`,4000); D.state='drive'; }}]});
+    afterRight:[{label:'Continuar el recorrido',onClick:()=>{ const k=INTER.findIndex(I=>I>D.s+28); D.I=INTER[k]; D.Ik=k+1; D.block=D.I+BLOCK_D; buildDowntown(D.I); toast('GPS: sigue recto por la avenida principal hacia tu trabajo.',4000); D.state='drive'; }}]});
 }
 function askQ2(){
   D.state='pause';
@@ -1416,7 +1444,7 @@ function askQ2(){
 }
 function askTurn(){
   D.state='pause';
-  showModal({tone:'good',eyebrow:'Cruce de la Calle '+D.Ik,title:'Te detuviste antes del cruce',html:'<p>Al presionar el botón, la <b>conducción automática</b> toma el giro a la derecha hacia la vía correcta. Allí volverás al modo manual para elegir la aceleración con el mando y ver cómo cambia la inclinación de v(t).</p>',
+  showModal({tone:'good',eyebrow:'Cruce de la Calle '+D.Ik,title:'Te detuviste antes del cruce',html:'<p>Desde aquí tomas el <b>desvío</b>: al presionar el botón, la conducción automática gira a la derecha por la Calle '+D.Ik+' y evita la vía cerrada. Allí volverás al modo manual para elegir la aceleración con el mando y ver cómo cambia la inclinación de v(t).</p>',
     actions:[{label:'Girar a la derecha',onClick:doTurn}]});
 }
 function doTurn(){ // giro real: el carro recorre un cuarto de circunferencia hacia la calle de la derecha
@@ -1484,6 +1512,8 @@ function updateDrive(dt){
     else if(D.lock){ if(!inW&&!inS) D.lock=false; }
     else if(inW&&!inS){ a= D.v<0 ? BRAKE : accW; }
     else if(inS&&!inW){ a= D.v>0 ? -BRAKE : (revOK ? -REV_A : 0); }
+    // frenado de emergencia ante la vía cerrada: desaceleración constante (v(t) baja en recta), no un frenazo instantáneo
+    if(D.seg===1 && D.block && D.v>0 && D.block-6-D.s < D.v*D.v/16+.5){ a=-8; if(!D.ebrake){ D.ebrake=true; sfx.err(); toast('Frenado de emergencia: la vía está cerrada.',2600); } } else if(D.v<=0) D.ebrake=false;
     let v=D.v+a*dt;
     if(D.cruise && v>V_CRUISE) v=V_CRUISE;
     if((v0>0&&v<=0)||(v0<0&&v>=0)){ v=0; D.lock=true; }
@@ -1491,6 +1521,7 @@ function updateDrive(dt){
     if(v0>0 && v<=0 && D.phase===2 && D.crossT==null) D.crossT=D.t+dt;
     if(v0===0 && v<0 && D.phase===2 && D.crossT==null) D.crossT=D.t;
     D.a=(v-v0)/dt; D.v=v; D.t+=dt; D.s+=v*dt; D.x+=v*dt; D.dist+=Math.abs(v*dt);
+    if(D.seg===1 && D.block && D.s>D.block-6 && D.v>0){ D.s=D.block-6; D.v=0; D.lock=true; } // seguridad: no se puede atravesar la obra
     if(D.phase===4 && v0>0 && inS && D.brakeStart==null) D.brakeStart=D.t;
     const lp=D.trace[D.trace.length-1]; if(D.t-lp[0]>=.1){ const [px,pz]=carPose(); D.trace.push([D.t,v*KMH]); D.xtrace.push([D.t,D.x]); D.route.push([px-2,-pz,v<0?1:0]); }
     // fases
@@ -1498,7 +1529,7 @@ function updateDrive(dt){
       if(!D.cruise&&!D.cruiseDone&&D.v>=V_GOAL){ D.cruise=true; toast('Conducción automática activada: el vehículo mantiene 32 km/h. Mira cómo queda v(t).'); sfx.click(); }
       if(D.cruise&&D.v>=V_CRUISE-1e-6&&D.I==null){ D.cruiseT+=dt; if(D.cruiseT>=5) askQ1(); }
       if(D.I!=null&&D.s>D.I+7){ D.cruise=false; D.cruiseDone=true; D.phase=2; D.stop=D.I-8; setPhaseUI(); sfx.err();
-        toast(`¡Falla de la conducción automática! No giró en la Calle ${D.Ik}. Regresando al modo manual: frena hasta detenerte.`,5200);
+        toast(`¡Vía cerrada por remodelación más adelante! No puedes seguir por la avenida. La conducción automática se desactivó: frena y devuélvete en reversa para tomar el desvío por la Calle ${D.Ik}.`,6000);
         zone.rotation.y=0; zone.position.set(2,0,-D.stop); zone.visible=true; }
     } else if(D.phase===2){
       if(!D.crossQ&&D.v<=-1.5){ D.crossQ=true; askQ2(); }
@@ -1571,7 +1602,7 @@ function setQuizMode(on){
     if(D.hold){ D.hold.w=D.hold.s=false; } document.querySelectorAll('.pedal.on').forEach(b=>b.classList.remove('on')); }
 }
 function showModal(o){
-  const quiz=!!o.question;
+  const quiz=!!o.question||!!o.focus; // o.focus: mensajes que también merecen toda la atención
   modalEl.className='panel tone-'+(o.tone||'info')+(o.center||quiz?' center':''); modalEl.hidden=false; document.body.classList.add('modal-open');
   setQuizMode(quiz);
   modalEl.innerHTML=`<div class="eyebrow">${o.eyebrow||''}</div><h3>${o.title}</h3>${o.html?`<div class="m-body">${o.html}</div>`:''}${o.question?`<p class="m-q">${o.question}</p><div class="m-opts"></div><p class="m-fb"></p>`:''}<div class="m-actions"></div>`;
@@ -1598,7 +1629,7 @@ let R1=null;
 function enterMenu(){ hideAllUI(); S.mode='menu'; lab.visible=true; elev.visible=false; $('#menu').hidden=false; $('#menuBtn').hidden=true; $('#sceneChip').textContent='Menú principal'; E.state='off'; E.run=null; E.reset=null; scene.fog=null; $('#mTut').focus({preventScroll:true}); }
 function enterLab(){ audio(); hideAllUI(); buildSideScreens(); S.mode='lab'; lab.visible=true; elev.visible=false; scene.fog=null;
   camera.position.set(0,1.6,1.4); S.yaw=0; S.pitch=-.06; $('#guide').hidden=false; $('#hint').hidden=false; $('#menuBtn').hidden=false; $('#sndBtn').hidden=false; walk.vx=walk.vz=0; $('#sceneChip').textContent='Tutorial · Laboratorio';
-  toast('Bienvenido al laboratorio de física. Sigue los pasos del panel.'); setStep(L.ok.every(Boolean)?0:L.step); }
+  toast('Bienvenido al laboratorio de física. Sigue los pasos del panel.'); setStep(L.ok.every(Boolean)?0:L.step); if(L.finished&&L.ok.every(Boolean)){ L.free=true; renderGuide(); } }
 function enterElev(){ audio(); hideAllUI(); buildElevator(); S.mode='elev'; lab.visible=false; elev.visible=true; scene.fog=new THREE.Fog('#0b1119',8,26);
   S.yaw=0; S.pitch=0; $('#menuBtn').hidden=false; $('#floorDisp').hidden=false; $('#sceneChip').textContent='Reto 1 · El ascensor';
   Object.assign(E,{x:27,door:1,doorTarget:1,run:null,reset:null,trace:[],attempts:[],quizErr:0,verified:false,tEnd:null,shake:0,dirty:true,limitShown:false,state:'intro'});
