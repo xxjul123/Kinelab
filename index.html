@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nexora EMI Prototipo</title>
+<title>KineLab · Prototipo EMI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -264,7 +264,7 @@ tr.sel td{background:rgba(94,224,255,.09)}
 <div id="loading">Cargando laboratorio…</div>
 
 <header id="hud">
-  <div class="brand"><b>NEXORA</b><span class="chip" id="sceneChip">Menú principal</span></div>
+  <div class="brand"><b>KINELAB</b><span class="chip" id="sceneChip">Menú principal</span></div>
   <div class="hud-r"><button class="btn ghost" id="sndBtn" hidden aria-pressed="true" title="Activa o silencia el sonido que suena cerca del objetivo">🔊 Guía sonora</button><button class="btn ghost" id="menuBtn" hidden>Menú</button></div>
 </header>
 <div id="edgeArrow" hidden><div class="ea-rot"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><path d="M6 22 L30 22 M20 10 L34 22 L20 34" fill="none" stroke="#05131c" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 22 L30 22 M20 10 L34 22 L20 34" fill="none" stroke="#5ee0ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="ea-lbl"></span></div>
@@ -276,7 +276,7 @@ tr.sel td{background:rgba(94,224,255,.09)}
 <main id="menu">
   <div class="menu-inner">
     <div class="eyebrow">UAO · Media Lab · Física 1</div>
-    <h1>NEX<span>O</span>RA</h1>
+    <h1>KINE<span>L</span>AB</h1>
     <p class="lede">Experiencia multimedia interactiva para aprender a leer las gráficas de posición-tiempo x(t) y velocidad-tiempo v(t).</p>
     <div class="opts">
       <button class="opt" id="mTut"><span class="k">01</span><span class="t">Tutorial · Laboratorio de cinemática <span class="start">Empieza aquí</span></span><span class="d">Mueve el carrito, cambia la gráfica y desplaza el origen. Observa cómo se dibuja x(t) en tiempo real. 4 pasos.</span></button>
@@ -368,8 +368,7 @@ tr.sel td{background:rgba(94,224,255,.09)}
     <div><h3>Conceptos trabajados en el Reto 2</h3>
       <div class="concepts"><span>v(t) horizontal = velocidad constante</span><span>Altura de v(t) = rapidez</span><span>Pendiente de v(t) = aceleración</span><span>Cruzar v = 0 = cambio de dirección</span><span>Frenado = desaceleración constante</span></div></div>
     <div class="explain"><button class="btn ghost" id="s2ExBtn" aria-expanded="false" aria-controls="s2Ex">▸ ¿Qué acabas de experimentar?</button><div class="explain-body" id="s2Ex" hidden></div></div>
-    <div id="s2Copy"></div>
-    <div class="m-actions"><button class="btn" id="s2CopyBtn">Copiar resumen</button><button class="btn ghost" id="s2Retry">Reintentar Reto 2</button><button class="btn ghost" id="s2Menu">Menú principal</button></div>
+    <div class="m-actions"><button class="btn" id="s2Retry">Reintentar Reto 2</button><button class="btn ghost" id="s2Menu">Menú principal</button></div>
   </div>
 </div>
 <div id="fade"></div>
@@ -1436,7 +1435,6 @@ function askQ3(){
     onWrong:()=>D.quizErr++, afterRight:[{label:'Ver resumen',onClick:showSummary2}]});
 }
 function medalFor(err){ return err===0?'oro':err<=2?'plata':'bronce'; }
-let summaryText='';
 function showSummary2(){
   const err=D.quizErr+D.parkErr, medal=medalFor(err), time=(D.tEnd-D.t0)/1000;
   const msgs={oro:'Recorrido perfecto: interpretaste v(t) sin errores en cada tramo.',plata:'Llegaste con pocos errores. Revisa las gráficas para ver en qué tramos dudaste.',bronce:'Llegaste a tu trabajo. Te conviene repetir el reto prestando atención a la altura y la inclinación de v(t).'};
@@ -1457,18 +1455,9 @@ function showSummary2(){
   c.font='500 19px "IBM Plex Sans", sans-serif'; c.textAlign='left'; c.fillStyle='#5ee0ff'; c.fillText('— adelante',24,32); c.fillStyle='#ffb547'; c.fillText('— reversa',170,32);
   drawGraph($('#s2X'),{t0:0,t1:Math.ceil(D.t),y0:Math.min(0,...D.xtrace.map(p=>p[1]))-5,y1:Math.max(...D.xtrace.map(p=>p[1]))+15,scale:1.5,yLabel:'x (m)',tLabel:'t (s)',series:[{pts:D.xtrace,color:'#5ee0ff',width:4}]});
   drawGraph($('#s2V'),{t0:0,t1:Math.ceil(D.t),y0:-15,y1:45,scale:1.5,yLabel:'v (km/h)',tLabel:'t (s)',series:[{pts:D.trace,color:'#5ee0ff',width:4}],hlines:[{y:32,label:'32 km/h',color:'rgba(255,181,71,.8)'}]});
-  summaryText=['NEXORA · Resumen de la experiencia multimedia (Física 1)', '',
-    R1?`Reto 1 · El ascensor: medalla ${R1.medal}, tiempo ${mmss(R1.time)}, ${R1.attempts} intentos, ${R1.errors} errores.`:'Reto 1 · El ascensor: sin realizar en esta sesión.',
-    `Reto 2 · Recorrido al trabajo: medalla ${medal}, tiempo ${mmss(time)}, ${fmt(D.dist,0)} m recorridos, ${err} errores (${D.quizErr} en preguntas, ${D.parkErr} al estacionar).`, '',
-    'Conceptos trabajados:', '- La pendiente de x(t) es la velocidad.', '- Bajar (x disminuye) implica pendiente negativa.', '- v(t) horizontal = velocidad constante; su altura es la rapidez.', '- La pendiente de v(t) es la aceleración.', '- Cuando v(t) cruza el eje t, el objeto se detiene un instante y cambia de dirección.', '- Frenar con fuerza constante = desaceleración constante: v(t) baja en línea recta.'].join('\n');
-  $('#s2Copy').innerHTML=''; $('#s2CopyBtn').textContent='Copiar resumen';
   $('#s2Ex').innerHTML=explainR2(err,medal,time); setExplain('s2',false);
   hideModal(); $('#drivePanel').hidden=true; $('#speedo').hidden=true; $('#summary2').hidden=false; sfx.ok();
 }
-$('#s2CopyBtn').onclick=()=>{ sfx.click(); const b=$('#s2CopyBtn');
-  const fallback=()=>{ $('#s2Copy').innerHTML='<p class="lede" style="margin-bottom:6px">Selecciona el texto y cópialo:</p><textarea class="copybox" readonly></textarea>'; const ta=$('#s2Copy textarea'); ta.value=summaryText; ta.focus(); ta.select(); };
-  try{ navigator.clipboard.writeText(summaryText).then(()=>{ b.textContent='Resumen copiado'; },fallback); }catch(e){ fallback(); } };
-
 function enterDrive(){
   audio(); hideAllUI(); buildCity(); S.mode='drive';
   city1.visible=true; car.visible=true; scene.background=SKY; scene.fog=new THREE.Fog('#b7cde0',45,190); hemi.intensity=1.5;
