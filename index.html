@@ -121,7 +121,15 @@ kbd{font:600 12.5px/1 var(--mono);color:var(--ink);background:rgba(142,163,184,.
 /* Ascensor */
 #elevPanel{position:fixed;right:16px;top:62px;bottom:16px;width:min(430px,calc(100% - 32px));padding:18px;display:flex;flex-direction:column;gap:14px;overflow:auto;transition:opacity .25s, filter .25s}
 #elevPanel h2{font-size:23px}
-#eGraph,#sGraph{width:100%;height:auto;display:block;border-radius:10px}
+#eGraph,#eVGraph,#sGraph{width:100%;height:auto;display:block;border-radius:10px}
+.stats .proj{color:var(--amber);border-color:rgba(255,181,71,.45);background:rgba(255,181,71,.1)}
+.stats .proj b{color:#ffd79a}
+/* Subtítulos de los sonidos (equivalente visual de cada señal) */
+#cc{position:fixed;left:16px;bottom:16px;z-index:22;font:600 14px var(--body);color:var(--ink);background:rgba(8,14,22,.92);border:1px solid rgba(142,163,184,.4);border-radius:999px;padding:6px 14px;pointer-events:none}
+#cc b{color:var(--holo);margin-right:8px}
+#rmBtn{font-size:14px;padding:9px 13px}
+#rmBtn[aria-pressed="true"]{background:var(--holo);color:#05131c;border-color:var(--holo)}
+body.rm *{transition:none !important;animation:none !important}
 .stats{display:flex;gap:8px;flex-wrap:wrap;font:500 13.5px var(--mono);color:var(--soft)}
 .stats > span{padding:5px 10px;border-radius:999px;background:rgba(142,163,184,.12);border:1px solid rgba(142,163,184,.22)}
 .stats b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
@@ -196,6 +204,9 @@ td.n{font-family:var(--mono);font-variant-numeric:tabular-nums}
 
 #drivePanel{position:fixed;right:16px;top:62px;width:min(410px,calc(100% - 32px));max-height:calc(100% - 78px);padding:18px;display:flex;flex-direction:column;gap:12px;overflow:auto;transition:opacity .25s, filter .25s}
 #drivePanel h2{font-size:23px}
+/* Mando de aceleración: a la vista, bajo el volante y encima de la barra de controles */
+#dAccField{position:fixed;left:50%;bottom:68px;transform:translateX(-50%);width:min(440px,calc(100% - 32px));padding:12px 16px;z-index:3;background:var(--panel);border:1px solid var(--edge);border-radius:12px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 14px 40px rgba(0,0,0,.4);transition:box-shadow .2s,border-color .2s}
+#dAccField.need{border-color:var(--holo);animation:ready 1.6s ease-in-out infinite}
 /* Selector de gráfica (una sola gráfica a la vez) */
 .seg{display:flex;gap:4px;padding:4px;border-radius:10px;background:rgba(8,14,22,.7);border:1px solid rgba(142,163,184,.25)}
 .seg button{flex:1;font:600 14.5px var(--body);padding:8px 10px;border-radius:7px;border:0;background:transparent;color:var(--soft);cursor:pointer;transition:background .15s,color .15s}
@@ -265,7 +276,7 @@ tr.sel td{background:rgba(94,224,255,.09)}
 
 <header id="hud">
   <div class="brand"><b>KINELAB</b><span class="chip" id="sceneChip">Menú principal</span></div>
-  <div class="hud-r"><button class="btn ghost" id="sndBtn" hidden aria-pressed="true" title="Activa o silencia el sonido que suena cerca del objetivo">🔊 Guía sonora</button><button class="btn ghost" id="menuBtn" hidden>Menú</button></div>
+  <div class="hud-r"><button class="btn ghost" id="sndBtn" hidden aria-pressed="true" title="Activa o silencia el sonido que suena cerca del objetivo">🔊 Guía sonora</button><button class="btn ghost" id="rmBtn" hidden aria-pressed="false" title="Quita sacudidas, balanceos y animaciones de cámara">Reducir movimiento</button><button class="btn ghost" id="menuBtn" hidden>Menú</button></div>
 </header>
 <div id="edgeArrow" hidden><div class="ea-rot"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><path d="M6 22 L30 22 M20 10 L34 22 L20 34" fill="none" stroke="#05131c" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 22 L30 22 M20 10 L34 22 L20 34" fill="none" stroke="#5ee0ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="ea-lbl"></span></div>
 
@@ -304,8 +315,9 @@ tr.sel td{background:rgba(94,224,255,.09)}
   <div class="eyebrow">Reto 1 · El ascensor</div>
   <h2>Baja del piso 10 al piso 1</h2>
   <div class="task"><span class="tag">Tu tarea</span><p>Configura la gráfica x(t) del descenso. Cada piso mide <b>3 m</b> y el piso 1 está en <b>x = 0 m</b>.</p></div>
-  <div class="stats"><span>Intentos <b id="eAtt">0</b></span><span>Tiempo <b id="eTime">0:00</b></span><span id="eSpeed" class="warn" hidden></span><span id="eLimit" class="warn" hidden>Límite seguro: |v| ≤ 2,5 m/s</span></div>
+  <div class="stats"><span>Intentos <b id="eAtt">0</b></span><span>Tiempo <b id="eTime">0:00</b></span><span id="eSpeed" class="warn" hidden></span><span id="eLimit" class="warn" hidden>Límite seguro: |v| ≤ 2,5 m/s</span><span id="eProj" class="proj"></span></div>
   <canvas id="eGraph" width="800" height="500" aria-label="Gráfica posición contra tiempo del ascensor"></canvas>
+  <canvas id="eVGraph" width="800" height="300" aria-label="Gráfica velocidad contra tiempo del ascensor"></canvas>
   <div class="p-sec">Configura x(t) = x₀ + v·t</div>
   <div class="field"><label for="ex0">Posición inicial x₀</label><output id="oex0">0 m</output><input type="range" id="ex0" min="0" max="30" step="1" value="0"></div>
   <div class="field"><label for="ev">Velocidad v (pendiente)</label><output id="oev">1,00 m/s</output><input type="range" id="ev" min="-5" max="5" step="0.25" value="1"></div>
@@ -344,9 +356,9 @@ tr.sel td{background:rgba(94,224,255,.09)}
   <div class="stats"><span>Tiempo <b id="dTime">0:00</b></span><span>Errores <b id="dErr">0</b></span><span>Recorrido <b id="dDist">0 m</b></span></div>
   <div class="seg" role="group" aria-label="Gráfica del panel"><button id="dgV" aria-pressed="true">v(t) · Velocidad</button><button id="dgX" aria-pressed="false">x(t) · Posición</button></div>
   <canvas id="dGraph" width="800" height="440" aria-label="Gráfica del vehículo" style="width:100%;height:auto;border-radius:10px"></canvas>
-  <div class="field" id="dAccField" hidden><label for="dAcc">Mando de aceleración a</label><output id="odAcc">1,0 m/s²</output><input type="range" id="dAcc" min="0.5" max="3" step="0.5" value="1"></div>
   <div class="pedals"><button class="pedal" id="pedS">S · Frenar / reversa</button><button class="pedal go" id="pedW">W · Acelerar</button></div>
 </aside>
+<div class="field" id="dAccField" hidden><label for="dAcc">Mando de aceleración a</label><output id="odAcc">1,0 m/s²</output><input type="range" id="dAcc" min="0.5" max="3" step="0.5" value="1"></div>
 <div id="speedo" hidden><b id="spKmh">0</b><span>KM/H</span><small id="spSub">v = 0,00 m/s · a = 0,00 m/s²</small></div>
 
 <div id="summary2" hidden>
@@ -373,6 +385,7 @@ tr.sel td{background:rgba(94,224,255,.09)}
 </div>
 <div id="fade"></div>
 <div id="toast" class="panel" hidden></div>
+<div id="cc" hidden aria-live="polite"></div>
 <div id="tip" hidden></div>
 <div id="flash"></div>
 
@@ -386,7 +399,8 @@ const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const fmt = (n, d=2) => { const r = Number(n.toFixed(d)); return (Object.is(r,-0) ? 0 : r).toFixed(d).replace('.', ','); };
 const fmtSigned = (n,d=2) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n), d);
 const mmss = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+try{ const rmv=localStorage.getItem('kinelab.reduceMotion'); if(rmv!==null) reduceMotion = rmv==='1'; }catch(e){}
 
 let actx = null;
 function audio(){ try{ if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended') actx.resume().catch(()=>{}); }catch(e){ actx=null; } return actx; }
@@ -405,7 +419,14 @@ const sfx = {
   chime(){ tone(784,.5,'sine',.1); tone(1046,.8,'sine',.1,.28); },
   alarm(){ for(let i=0;i<6;i++) tone(i%2?620:880,.17,'sawtooth',.04,i*.2); },
   door(){ tone(220,.5,'sine',.04); },
+  clunk(){ tone(70,.28,'sine',.1); tone(140,.08,'square',.02); },
 };
+
+/* subtítulos: cada señal sonora importante tiene su texto e ícono */
+let ccTimer=null;
+function cc(ic,txt){ const el=document.getElementById('cc'); if(!el||(typeof S!=='undefined'&&S.mode==='menu')) return; el.innerHTML=`<b>${ic}</b>${txt}`; el.hidden=false; clearTimeout(ccTimer); ccTimer=setTimeout(()=>el.hidden=true,2200); }
+{ const CC={ok:['✓','Tono de confirmación'],err:['✕','Tono de error'],alarm:['⚠','Alarma de velocidad'],chime:['🔔','Timbre de llegada'],door:['↔','Puertas del ascensor'],clunk:['■','El ascensor se detiene']};
+  for(const k in CC){ const f=sfx[k]; sfx[k]=(...a)=>{ f(...a); cc(...CC[k]); }; } }
 
 /* ---------- gráficas en canvas ---------- */
 function niceStep(range, n){ const raw=range/n; const p=Math.pow(10,Math.floor(Math.log10(raw))); const f=raw/p; return (f<1.5?1:f<3?2:f<7?5:10)*p; }
@@ -689,8 +710,9 @@ const guide=$('#guide');
 function renderGuide(){
   if(L.free){ // exploración libre: sin indicaciones, solo el acceso al Reto 1
     guide.classList.remove('min');
-    guide.innerHTML=`<div class="g-head"><span class="eyebrow">Exploración libre</span></div><button class="btn ready" id="gGo">Ir al Reto 1</button>`;
+    guide.innerHTML=`<div class="g-head"><span class="eyebrow">Exploración libre</span></div><button class="btn ready" id="gGo">Ir al Reto 1</button><button class="link" id="gRep" style="align-self:flex-end">Repetir tutorial</button>`;
     $('#gGo').onclick=()=>{ sfx.click(); enterElev(); };
+    $('#gRep').onclick=()=>{ sfx.click(); repeatTutorial(); };
     return; }
   const s=STEPS[L.step];
   // Jerarquía: paso → título → TU TAREA (acción) → concepto → progreso → botón. "Ocultar" deja visibles título, progreso y botones.
@@ -793,6 +815,7 @@ function labYRange(){
   if(L.ghost) L.ghost.forEach(p=>{ lo=Math.min(lo,p[1]); hi=Math.max(hi,p[1]); });
   return [lo-.3,hi+.3];
 }
+const labSub=[document.createElement('canvas'),document.createElement('canvas')]; labSub[0].width=1280; labSub[0].height=430; labSub[1].width=1280; labSub[1].height=290;
 function drawLabScreen(){
   const [y0,y1]=labYRange(); const series=[], legend=[], arrows=[], hlines=[];
   if(L.step===1 && L.handTrace){ series.push({pts:L.handTrace,color:'rgba(170,186,204,.85)',dash:[10,9],width:3}); legend.push({label:'Con tu mano · v variable',color:'rgba(170,186,204,.85)',dash:[6,5]}); }
@@ -804,9 +827,16 @@ function drawLabScreen(){
   if(L.preview && L.step===2){ series.push({pts:L.preview,color:'rgba(255,181,71,.9)',dash:[6,8],width:3}); legend.push({label:'Tu gráfica',color:'#ffb547',dash:[5,5]}); }
   series.push({pts:L.trace,color:'#5ee0ff',width:5}); legend.push({label:L.step===1&&L.handTrace?'Botón · v constante':'Movimiento real',color:'#5ee0ff'});
   const lp=L.trace[L.trace.length-1];
-  drawGraph(screen.cv,{t0:0,t1:T_MAX,y0,y1,scale:2,title:'x(t) · Posición vs. tiempo',yLabel:'x (m)',tLabel:'t (s)',series,legend,legendTop:24,arrows,hlines,
+  drawGraph(labSub[0],{t0:0,t1:T_MAX,y0,y1,scale:1.9,title:'x(t) · Posición vs. tiempo',yLabel:'x (m)',tLabel:'t (s)',series,legend,legendTop:24,arrows,hlines,
     dots: lp?[{t:lp[0],y:lp[1],color:'#5ee0ff'}]:[],
     readout:`x = ${fmt(L.cartX-L.originX)} m   v = ${fmt(Math.abs(L.vs)<.02?0:L.vs)} m/s   t = ${fmt(L.recT,1)} s`});
+  // v(t) del mismo movimiento (la mano deja una v variable; el botón, una v constante)
+  const vp=L.trace.map(p=>[p[0],p[2]||0]), vser=[];
+  if(L.step===1 && L.handTrace) vser.push({pts:L.handTrace.map(p=>[p[0],p[2]||0]),color:'rgba(170,186,204,.85)',dash:[10,9],width:3});
+  vser.push({pts:vp,color:'#5ee0ff',width:4});
+  const vm=Math.min(3,Math.max(.6,...vp.map(p=>Math.abs(p[1])*1.15)));
+  drawGraph(labSub[1],{t0:0,t1:T_MAX,y0:-vm,y1:vm,scale:1.6,title:'v(t) · Velocidad',yLabel:'v (m/s)',tLabel:'t (s)',series:vser,dots: lp?[{t:lp[0],y:lp[2]||0,color:'#5ee0ff'}]:[]});
+  screen.ctx.clearRect(0,0,1280,720); screen.ctx.drawImage(labSub[0],0,0); screen.ctx.drawImage(labSub[1],0,430);
   screen.tex.needsUpdate=true;
 }
 
@@ -820,7 +850,7 @@ function updateLab(dt){
   if(L.rec){ L.recT+=dt;
     if(L.step===0 && L.recT>T_MAX){ if(moved(L.trace)) L.lastHand=L.trace.slice(); L.trace=[]; L.recT=0; }
     if(L.recStopAt!=null && L.recT>=L.recStopAt){ L.rec=false; if(L.step===2) L.lastTrace=L.trace.slice(); }
-    else if(L.recT<=T_MAX){ const lp=L.trace[L.trace.length-1]; if(!lp||L.recT-lp[0]>=1/30) L.trace.push([L.recT,L.cartX-L.originX]); }
+    else if(L.recT<=T_MAX){ const lp=L.trace[L.trace.length-1]; if(!lp||L.recT-lp[0]>=1/30) L.trace.push([L.recT,L.cartX-L.originX,L.vs]); }
     else if(L.step!==0){ L.rec=false; if(L.step===2) L.lastTrace=L.trace.slice(); }
     L.dirty=true; }
   if(L.motion) L.dirty=true;
@@ -833,6 +863,7 @@ function updateLab(dt){
   vis(cartRing,inters[0],cart,RAIL_Y+.005); vis(btnRing,inters[1],btnGroup,.957); vis(originRing,inters[2],origin,RAIL_Y+.004);
   // marcador x₀ (paso 3: la escena refleja el slider en vivo)
   if(ruler.lastO!==L.originX) drawRuler(); updRunMarks();
+  { const mv=!!L.motion; if(px0.disabled!==mv){ px0.disabled=mv; pv.disabled=mv; $('#pPlay').disabled=mv; } } // sin cambios durante la simulación
   x0Mark.visible = L.step===2 && S.mode==='lab'; if(x0Mark.visible){ const xw=L.originX+(+px0.value); x0Mark.position.set(xw,RAIL_Y,RAIL_Z+.09); x0Label.set('x₀ = '+fmt(+px0.value)+' m'); }
   updateInc(dt);
   // pantalla limitada a ~30 Hz: subir la textura de 1280×720 en cada frame provocaba tirones
@@ -870,6 +901,10 @@ const sndBtn=$('#sndBtn');
 function syncSnd(){ sndBtn.setAttribute('aria-pressed',String(SIG.on)); sndBtn.textContent=(SIG.on?'🔊':'🔇')+' Guía sonora'; }
 sndBtn.onclick=()=>{ SIG.on=!SIG.on; try{ localStorage.setItem('nexora.guiaSonora',SIG.on?'1':'0'); }catch(e){} syncSnd(); audio(); sfx.click(); };
 syncSnd();
+const rmBtn=$('#rmBtn');
+function syncRm(){ rmBtn.setAttribute('aria-pressed',String(reduceMotion)); document.body.classList.toggle('rm',reduceMotion); }
+rmBtn.onclick=()=>{ reduceMotion=!reduceMotion; try{ localStorage.setItem('kinelab.reduceMotion',reduceMotion?'1':'0'); }catch(e){} syncRm(); sfx.click(); toast(reduceMotion?'Movimiento reducido: sin sacudidas ni balanceos de cámara.':'Movimiento normal.',2400); };
+syncRm();
 function activeTarget(){
   if(S.mode!=='lab' || GR.held || ptr.active || !$('#modal').hidden) return null;
   if(L.free) return null; // exploración libre: sin flechas guía
@@ -973,7 +1008,7 @@ function release(power){
   const dh=new THREE.Vector3(dir.x,0,dir.z); if(dh.lengthSq()<1e-6) dh.set(0,0,-1); dh.normalize();
   it.state='fly'; it.restT=0; arm.visible=false; setHint(HINT_LAB);
   GR.rec={item:it,t:0,o:it.mesh.position.clone(),dir:dh,pts:[[0,0,it.vel.x*dh.x+it.vel.z*dh.z]],done:false};
-  GR.dirtyWin=true; if(power>0) tone(520,.12,'triangle',.05);
+  GR.dirtyWin=true; if(power>0){ whoosh(.35,.07); cc('➚','Objeto lanzado'); }
 }
 function respawn(it){ it.state='rest'; it.vel.set(0,0,0); it.on=2; it.restT=0; lab.attach(it.mesh); it.mesh.position.copy(it.home); it.mesh.rotation.set(0,0,0); it.mesh.traverse(m=>{ if(m.material){ m.material.depthTest=true; m.renderOrder=0; } }); }
 function resetGrab(){ if(GR.held){ const it=GR.held; GR.held=null; respawn(it); } GR.items.forEach(it=>{ if(it.state==='fly') respawn(it); }); GR.rec=null; GR.shown=null; GR.win=0; GR.winTarget=0; winMesh.visible=false; winMat.opacity=0; arm.visible=false; GR.charging=false; }
@@ -986,7 +1021,7 @@ function stepItem(it,dt){
   if(p.y>4-it.r){ p.y=4-it.r; it.vel.y*=-.3; }
   let fy=0, on=null; SURF.forEach((s,i)=>{ if(p.x>s.x0&&p.x<s.x1&&p.z>s.z0&&p.z<s.z1&&prevY-it.r>=s.y-.02&&s.y>fy){ fy=s.y; on=i; } });
   let ground=false;
-  if(p.y-it.r<=fy){ p.y=fy+it.r; ground=true; if(it.vel.y<0){ it.vel.y=-it.vel.y*it.rest; if(it.vel.y<.45) it.vel.y=0; else tone(240,.05,'sine',.025); } }
+  if(p.y-it.r<=fy){ p.y=fy+it.r; ground=true; if(it.vel.y<0){ const k=Math.min(1,-it.vel.y/6); if(k>.08){ thud(k*(it.roll?.6:1)); if(k>.25) cc('●','Impacto del objeto'); } it.vel.y=-it.vel.y*it.rest; if(it.vel.y<.45) it.vel.y=0; } }
   if(ground && it.vel.y===0){ const sp=Math.hypot(it.vel.x,it.vel.z), ns=Math.max(0,sp-it.fric*dt); if(sp>0){ it.vel.x*=ns/sp; it.vel.z*=ns/sp; }
     if(it.roll){ it.mesh.rotation.x+=it.vel.z*dt/it.r; it.mesh.rotation.z-=it.vel.x*dt/it.r; }
     if(ns<.02){ it.vel.set(0,0,0); it.state='rest'; it.on=on; it.restT=0; } }
@@ -1060,7 +1095,8 @@ function buildElevator(){
 }
 const eIn={x0:$('#ex0'),v:$('#ev'),t:$('#et')};
 function eVals(){ return {x0:+eIn.x0.value, v:+eIn.v.value, t:+eIn.t.value}; }
-function syncElevOutputs(){ const {x0,v,t}=eVals(); $('#oex0').textContent=fmt(x0,0)+' m'; $('#oev').textContent=fmt(v)+' m/s'; $('#oet').textContent=fmt(t,1)+' s'; E.dirty=true; }
+function syncElevOutputs(){ const {x0,v,t}=eVals(); $('#oex0').textContent=fmt(x0,0)+' m'; $('#oev').textContent=fmt(v)+' m/s'; $('#oet').textContent=fmt(t,1)+' s';
+  const xf=x0+v*t; $('#eProj').innerHTML=`Llegada proyectada <b>x = ${fmt(xf,1)} m</b> · ${floorText(xf)}`; E.dirty=true; }
 Object.values(eIn).forEach(i=>i.addEventListener('input',syncElevOutputs));
 function setElevInputs(on){ Object.values(eIn).forEach(i=>i.disabled=!on); $('#eStart').disabled=!on; }
 function drawElevGraph(){
@@ -1071,35 +1107,54 @@ function drawElevGraph(){
     hlines:[{y:27,label:'Piso 10 · x = 27 m',color:'rgba(230,238,246,.55)'},{y:0,label:'Piso 1 · destino',color:'#5fe3a1'}],
     legend:[{label:'Tu gráfica',color:'#ffb547',dash:[5,5]},{label:'Recorrido real',color:'#5ee0ff'}], legendTop:70,
     dots: lp?[{t:lp[0],y:lp[1],color:'#5ee0ff'}]:[] });
+  // v(t) del descenso: arranque, tramo constante y regreso a v = 0
+  const vp=[]; for(let i=1;i<E.trace.length;i++){ const a=E.trace[i-1], b=E.trace[i], dtt=b[0]-a[0]; if(dtt>1e-4) vp.push([(a[0]+b[0])/2,(b[1]-a[1])/dtt]); }
+  const vs=[{pts:[[0,v],[t,v]],color:'rgba(255,181,71,.95)',dash:[7,7],width:2.5}]; if(vp.length>1) vs.push({pts:vp,color:'#5ee0ff',width:3.5});
+  const vl=vp[vp.length-1];
+  drawGraph($('#eVGraph'),{t0:0,t1:30,y0:-6,y1:2,scale:2,title:'v(t) · Velocidad',yLabel:'v (m/s)',tLabel:'t (s)',series:vs,
+    hlines:[{y:-2.5,label:'Límite seguro · −2,5 m/s',color:'rgba(255,93,108,.8)'}], dots: vl?[{t:vl[0],y:vl[1],color:'#5ee0ff'}]:[] });
   E.dirty=false;
 }
 function startElevRun(kind,f,T,onEnd,opts={}){
   E.run={kind,f,T,tau:0,speed:opts.speed||Math.max(1,T/8),onEnd,shakeUntil:opts.shakeUntil||0}; E.trace=[[0,27]]; E.state='running'; setElevInputs(false);
   const sp=E.run.speed; $('#eSpeed').hidden=sp<=1.01; $('#eSpeed').textContent=`Reproducción ×${fmt(sp,1)}`;
 }
+// Nivel de retroalimentación según la repetición del mismo error; tras 3 errores seguidos se ofrece la explicación completa y valores sugeridos
+function errLevel(type){ if(E.lastErr!==type) E.errs[type]=0; E.lastErr=type; E.errs[type]=(E.errs[type]||0)+1; E.consec++; return Math.min(3,E.errs[type]); }
+const LVL={1:'Nivel 1 · Pista',2:'Nivel 2 · Causa y efecto',3:'Nivel 3 · Comprobación'};
+const FULL='<p class="m-q" style="font-size:15px"><b>Explicación completa:</b> el ascensor parte del piso 10, en x₀ = (10 − 1)·3 = <b>27 m</b>. Para bajar, x disminuye: <b>v negativa</b>, con |v| ≤ 2,5 m/s. Para terminar en x = 0 se necesita <b>t = 27 ÷ |v|</b>. Por ejemplo, con v = −2,00 m/s, t = 13,5 s.</p>';
+function useSuggested(){ eIn.x0.value=27; eIn.v.value=-2; eIn.t.value=13.5; syncElevOutputs(); }
+function exitActs(base){ return E.consec>=3 ? [...base,{label:'Usar valores sugeridos',ghost:true,onClick:()=>{ if(base[0]&&base[0].onClick) base[0].onClick(); useSuggested(); toast('Valores sugeridos: x₀ = 27 m, v = −2,00 m/s, t = 13,5 s. Presiona Iniciar descenso.',4000); }}] : base; }
 function onStart(){
   audio(); sfx.click(); hideModal(); if(E.state!=='config') return;
   const {x0,v,t}=eVals(); const xf=x0+v*t;
   const at={x0,v,t,xf,result:'',cls:'bad'}; E.attempts.push(at); E.curAttempt=at; $('#eAtt').textContent=E.attempts.length;
-  if(Math.abs(x0-27)>.01){ at.result='x₀ no coincide'; sfx.err();
-    return showModal({tone:'warn',eyebrow:'Retroalimentación',title:'La gráfica no empieza donde está el ascensor',html:`<p>Tu gráfica empieza en <span class="mono">x₀ = ${fmt(x0,0)} m</span>, pero el ascensor está en el piso 10, es decir, en <span class="mono">x = 27 m</span>.</p><p>En t = 0 la gráfica siempre marca la posición real del objeto en ese momento.</p>`,actions:[{label:'Ajustar parámetros'}]}); }
-  if(v===0){ at.result='v = 0, sin movimiento'; sfx.err();
-    return showModal({tone:'warn',eyebrow:'Retroalimentación',title:'El ascensor no se movió',html:'<p>Con <span class="mono">v = 0</span> la recta es horizontal: la posición no cambia con el tiempo y el ascensor se queda quieto.</p>',actions:[{label:'Ajustar parámetros'}]}); }
-  if(v>0){ at.result='Pendiente positiva'; sfx.err(); E.shake=.25;
+  if(Math.abs(x0-27)>.01){ at.result='x₀ no coincide'; sfx.err(); const l=errLevel('x0');
+    const h= l===1 ? `<p>Tu gráfica empieza en <span class="mono">x₀ = ${fmt(x0,0)} m</span>. <b>Pista:</b> ¿en qué posición está el ascensor en t = 0?</p>`
+      : `<p>Tu gráfica empieza en <span class="mono">x₀ = ${fmt(x0,0)} m</span>, pero el ascensor está en el piso 10, es decir, en <span class="mono">x = 27 m</span>.</p><p>En t = 0 la gráfica siempre marca la posición real del objeto en ese momento.</p>`+(l>=3?'<p><b>Comprobación:</b> el piso 10 está a (10 − 1)·3 = 27 m del piso 1. Pon x₀ = 27 m y vuelve a intentarlo.</p>':'');
+    return showModal({tone:'warn',eyebrow:'Retroalimentación · '+LVL[l],title:'La gráfica no empieza donde está el ascensor',html:h+(E.consec>=3?FULL:''),actions:exitActs([{label:'Ajustar parámetros'}])}); }
+  if(v===0){ at.result='v = 0, sin movimiento'; sfx.err(); const l=errLevel('v0');
+    const h= l===1 ? '<p>Con <span class="mono">v = 0</span>, <b>pista:</b> ¿tu recta sube, baja o se queda horizontal?</p>'
+      : '<p>Con <span class="mono">v = 0</span> la recta es horizontal: la posición no cambia con el tiempo y el ascensor se queda quieto.</p>'+(l>=3?'<p><b>Comprobación:</b> prueba con una v negativa, por ejemplo v = −1,50 m/s, y observa cómo la recta baja.</p>':'');
+    return showModal({tone:'warn',eyebrow:'Retroalimentación · '+LVL[l],title:'El ascensor no se movió',html:h+(E.consec>=3?FULL:''),actions:exitActs([{label:'Ajustar parámetros'}])}); }
+  if(v>0){ at.result='Pendiente positiva'; sfx.err(); E.shake=.25; const l=errLevel('vpos');
+    if(l>=2) return showModal({tone:'warn',eyebrow:'Retroalimentación · '+LVL[l],title:'Con pendiente positiva el ascensor subiría',
+      html:`<p>Con <span class="mono">v = ${fmtSigned(v)} m/s</span> la recta sube: x aumenta y el ascensor iría hacia arriba. Bajar del piso 10 (x = 27 m) al piso 1 (x = 0) significa que x <b>disminuye</b>: la pendiente debe ser <b>negativa</b>.</p>`+(l>=3?'<p><b>Comprobación:</b> prueba con v = −1,50 m/s: la recta bajará 1,5 m cada segundo.</p>':'')+(E.consec>=3?FULL:''),
+      actions:exitActs([{label:'Ajustar parámetros'}])});
     return showModal({tone:'warn',eyebrow:'Retroalimentación · Nivel 1 · Pista',title:'El ascensor no se movió',
       html:`<p>Elegiste una pendiente positiva (<span class="mono">v = ${fmtSigned(v)} m/s</span>). El sistema detectó que el sentido del movimiento no coincide con la inclinación de tu gráfica.</p>`,
       question:'Si el ascensor desciende del piso 10 al piso 1, ¿la posición x aumenta o disminuye con el tiempo?',
       options:[{label:'Aumenta, porque el ascensor recorre más distancia',why:'La distancia recorrida aumenta, pero mira las posiciones: el piso 10 está en x = 27 m y el piso 1 en x = 0 m. ¿Ir de 27 a 0 es subir o bajar el valor de x?'},{label:'Disminuye: pasa de x = 27 m a x = 0 m',correct:true}],
       right:'Exacto. Si x disminuye con el tiempo, la recta x(t) baja de izquierda a derecha: la pendiente, es decir la velocidad, debe ser <b>negativa</b>.',
       onWrong:()=>E.quizErr++, afterRight:[{label:'Ajustar parámetros'}]}); }
-  if(-v>V_MAX){ at.result='Velocidad peligrosa'; at.cls='bad';
+  if(-v>V_MAX){ at.result='Velocidad peligrosa'; at.cls='bad'; const l=errLevel('fast');
     sfx.alarm(); $('#flash').classList.add('on');
     const tb=2.2, br=.6, xb=27+v*tb;
     const f=tau=> tau<=tb ? 27+v*tau : xb+v*((Math.min(tau-tb,br))-Math.pow(Math.min(tau-tb,br),2)/(2*br));
     return startElevRun('danger',f,tb+br,()=>{ $('#flash').classList.remove('on'); E.shake=.35; E.limitShown=true; $('#eLimit').hidden=false;
-      showModal({tone:'danger',eyebrow:'Retroalimentación · Nivel 2',title:'Velocidad peligrosa: frenado de emergencia',
-        html:`<p>Bien: corregiste el signo y la pendiente es negativa, así que el ascensor sí baja. Pero <span class="mono">v = ${fmtSigned(v)} m/s</span> es demasiado rápido.</p><p><b>Una pendiente negativa muy inclinada representa una velocidad de descenso demasiado alta.</b> Mientras más inclinada la recta, más rápido baja. El límite seguro de este ascensor es <span class="mono">|v| ≤ 2,5 m/s</span>.</p>`,
-        actions:[{label:'Restablecer al piso 10',onClick:resetToTop}]}); },{speed:1,shakeUntil:tb}); }
+      showModal({tone:'danger',eyebrow:'Retroalimentación · '+LVL[Math.max(2,l)],title:'Velocidad peligrosa: frenado de emergencia',
+        html:`<p>Bien: corregiste el signo y la pendiente es negativa, así que el ascensor sí baja. Pero <span class="mono">v = ${fmtSigned(v)} m/s</span> es demasiado rápido.</p><p><b>Una pendiente negativa muy inclinada representa una velocidad de descenso demasiado alta.</b> Mientras más inclinada la recta, más rápido baja. El límite seguro de este ascensor es <span class="mono">|v| ≤ 2,5 m/s</span>.</p>`+(l>=3?'<p><b>Comprobación:</b> usa una rapidez dentro del límite, por ejemplo v = −2,00 m/s, que llega en t = 13,5 s.</p>':'')+(E.consec>=3?FULL:''),
+        actions:exitActs([{label:'Restablecer al piso 10',onClick:resetToTop}])}); },{speed:1,shakeUntil:tb}); }
   const tNeed=27/-v; // tiempo que necesita esta pendiente para llegar exactamente a x = 0
   const timeGraph=()=>{ const cv=$('#tGraph'); if(!cv) return; const t1=Math.max(15,Math.ceil(Math.max(t,tNeed)/5)*5+5);
     drawGraph(cv,{t0:0,t1,y0:Math.min(-6,xf-3),y1:31,scale:1.6,yLabel:'x (m)',tLabel:'t (s)',
@@ -1107,18 +1162,19 @@ function onStart(){
       hlines:[{y:0,label:'Piso 1 · x = 0',color:'#5fe3a1'}],
       vlines:[{t:tNeed,label:`t necesario = ${fmt(tNeed,1)} s`,color:'#5fe3a1',align:t>tNeed?'right':'left',dy:34},{t,label:`tu t = ${fmt(t,1)} s`,color:'#ffb547',align:t>tNeed?'left':'right',dy:8}],
       dots:[{t,y:xf,color:'#ffb547',r:6}],legend:[{label:'Tu gráfica',color:'#ffb547',dash:[5,5]},{label:'Hasta x = 0',color:'#5ee0ff'}],legendTop:70}); };
-  if(xf>TOL){ at.result=`Se detuvo en x = ${fmt(xf,1)} m`; at.cls='warn';
+  const tTry=Math.round(tNeed*2)/2;
+  if(xf>TOL){ at.result=`Se detuvo en x = ${fmt(xf,1)} m`; at.cls='warn'; const l=errLevel('short');
     return startElevRun('short',tau=>27+v*tau,t,()=>{ sfx.err();
-      showModal({tone:'warn',eyebrow:'Retroalimentación · El tiempo importa',title:'Le faltó tiempo al descenso',
-        html:`<p>Con <span class="mono">v = ${fmtSigned(v)} m/s</span> el ascensor necesita <b>t = ${fmt(tNeed,1)} s</b> para llegar a x = 0. Tú elegiste <b>t = ${fmt(t,1)} s</b>: <b>faltan ${fmt(tNeed-t,1)} s</b>, así que la recta termina en <span class="mono">x = ${fmt(xf,1)} m</span>, ${floorText(xf)}.</p><canvas id="tGraph" width="900" height="380" style="width:100%;height:auto;border-radius:8px"></canvas><p><b>El tiempo decide dónde termina la recta.</b> Con <span class="mono">x = x₀ + v·t</span>, puedes alargar t o hacer v más negativa.</p>`,
-        onShow:timeGraph, actions:[{label:'Volver al piso 10',onClick:resetToTop}]}); }); }
-  if(xf<-TOL){ at.result=`Se pasa hasta x = ${fmt(xf,1)} m`; at.cls='warn'; const t0=-27/v;
+      showModal({tone:'warn',eyebrow:'Retroalimentación · '+LVL[l]+' · El tiempo importa',title:'Le faltó tiempo al descenso',
+        html: l===1 ? `<p>Tu recta termina en <span class="mono">x = ${fmt(xf,1)} m</span>, ${floorText(xf)}: <b>faltan ${fmt(tNeed-t,1)} s</b>. <b>Pista:</b> con la misma v, ¿qué pasa si cambias t?</p><canvas id="tGraph" width="900" height="380" style="width:100%;height:auto;border-radius:8px"></canvas>` : `<p>Con <span class="mono">v = ${fmtSigned(v)} m/s</span> el ascensor necesita <b>t = ${fmt(tNeed,1)} s</b> para llegar a x = 0. Tú elegiste <b>t = ${fmt(t,1)} s</b>: <b>faltan ${fmt(tNeed-t,1)} s</b>, así que la recta termina en <span class="mono">x = ${fmt(xf,1)} m</span>, ${floorText(xf)}.</p><canvas id="tGraph" width="900" height="380" style="width:100%;height:auto;border-radius:8px"></canvas><p><b>El tiempo decide dónde termina la recta.</b> Con <span class="mono">x = x₀ + v·t</span>, puedes alargar t o hacer v más negativa.</p>`+(l>=3?`<p><b>Comprobación:</b> t = 27 ÷ ${fmt(-v)} = ${fmt(tNeed,1)} s. Prueba con t = ${fmt(tTry,1)} s.</p>`:'')+(E.consec>=3?FULL:''),
+        onShow:timeGraph, actions:exitActs([{label:'Volver al piso 10',onClick:resetToTop}])}); }); }
+  if(xf<-TOL){ at.result=`Se pasa hasta x = ${fmt(xf,1)} m`; at.cls='warn'; const t0=-27/v; const l=errLevel('under');
     return startElevRun('under',tau=>Math.max(0,27+v*tau),t0,()=>{ sfx.err(); E.shake=.4;
-      showModal({tone:'warn',eyebrow:'Retroalimentación · El tiempo importa',title:'Le diste más tiempo del necesario',
-        html:`<p>Con <span class="mono">v = ${fmtSigned(v)} m/s</span> el ascensor llega a x = 0 en <b>t = ${fmt(tNeed,1)} s</b>. Tú elegiste <b>t = ${fmt(t,1)} s</b>: <b>sobran ${fmt(t-tNeed,1)} s</b>, y en ese tiempo la recta sigue bajando hasta <span class="mono">x = ${fmt(xf,1)} m</span>, por debajo del piso 1. El sistema frenó el ascensor de golpe.</p><canvas id="tGraph" width="900" height="380" style="width:100%;height:auto;border-radius:8px"></canvas><p><b>El tiempo decide dónde termina la recta.</b> Ajusta t (o v) para que la recta termine justo en <span class="mono">x = 0</span>.</p>`,
-        onShow:timeGraph, actions:[{label:'Volver al piso 10',onClick:resetToTop}]}); }); }
+      showModal({tone:'warn',eyebrow:'Retroalimentación · '+LVL[l]+' · El tiempo importa',title:'Le diste más tiempo del necesario',
+        html: l===1 ? `<p>Tu recta sigue bajando hasta <span class="mono">x = ${fmt(xf,1)} m</span>, por debajo del piso 1: <b>sobran ${fmt(t-tNeed,1)} s</b>. <b>Pista:</b> con la misma v, ¿qué pasa si cambias t?</p><canvas id="tGraph" width="900" height="380" style="width:100%;height:auto;border-radius:8px"></canvas>` : `<p>Con <span class="mono">v = ${fmtSigned(v)} m/s</span> el ascensor llega a x = 0 en <b>t = ${fmt(tNeed,1)} s</b>. Tú elegiste <b>t = ${fmt(t,1)} s</b>: <b>sobran ${fmt(t-tNeed,1)} s</b>, y en ese tiempo la recta sigue bajando hasta <span class="mono">x = ${fmt(xf,1)} m</span>, por debajo del piso 1. El sistema frenó el ascensor de golpe.</p><canvas id="tGraph" width="900" height="380" style="width:100%;height:auto;border-radius:8px"></canvas><p><b>El tiempo decide dónde termina la recta.</b> Ajusta t (o v) para que la recta termine justo en <span class="mono">x = 0</span>.</p>`+(l>=3?`<p><b>Comprobación:</b> t = 27 ÷ ${fmt(-v)} = ${fmt(tNeed,1)} s. Prueba con t = ${fmt(tTry,1)} s.</p>`:'')+(E.consec>=3?FULL:''),
+        onShow:timeGraph, actions:exitActs([{label:'Volver al piso 10',onClick:resetToTop}])}); }); }
   // correcto
-  at.result='Correcto'; at.cls='ok';
+  at.result='Correcto'; at.cls='ok'; E.consec=0; E.errs={}; E.lastErr=null;
   const go=()=>runCorrect(t);
   if(E.verified) return go();
   E.state='verify'; setElevInputs(false);
@@ -1136,7 +1192,7 @@ function runCorrect(T){
   const D=27, r=Math.min(1.5,T/4), vp=D/(T-r);
   const f=tau=>{ let s; if(tau<r) s=vp*tau*tau/(2*r); else if(tau<=T-r) s=vp*r/2+vp*(tau-r); else { const td=T-tau; s=D-vp*td*td/(2*r); } return 27-s; };
   E.state='config';
-  startElevRun('ok',f,T,()=>{ E.x=0; E.state='arrived'; E.tEnd=performance.now(); E.doorTarget=1; sfx.chime();
+  startElevRun('ok',f,T,()=>{ E.x=0; E.state='arrived'; E.tEnd=performance.now(); E.doorTarget=1; sfx.chime(); setTimeout(()=>sfx.door(),500);
     toast('¡Reto 1 superado! Llegaste al piso 1 de forma segura.');
     setTimeout(()=>{ if(S.mode!=='elev') return; showModal({tone:'good',eyebrow:'Reto 1 superado',title:'Las puertas se abren en el piso 1',
       html:'<p>Observa la gráfica: la recta bajó con pendiente negativa y se aplanó al llegar, justo cuando el ascensor se detuvo. Una última pregunta para cerrar el reto.</p>',
@@ -1234,7 +1290,7 @@ function updateElev(dt){
   if(E.run){ const R=E.run; R.tau+=dt*R.speed; const tau=Math.min(R.tau,R.T); E.x=R.f(tau);
     const lp=E.trace[E.trace.length-1]; if(tau-lp[0]>=.04) E.trace.push([tau,E.x]);
     if(R.tau<R.shakeUntil) E.shake=Math.max(E.shake,.06);
-    if(R.tau>=R.T){ E.trace.push([R.T,R.f(R.T)]); E.run=null; $('#eSpeed').hidden=true; if(E.curAttempt) E.curAttempt.trace=E.trace.slice(); R.onEnd(); }
+    if(R.tau>=R.T){ E.trace.push([R.T,R.f(R.T)]); E.run=null; $('#eSpeed').hidden=true; if(E.curAttempt) E.curAttempt.trace=E.trace.slice(); sfx.clunk(); R.onEnd(); }
     E.dirty=true; }
   if(E.reset){ const r=E.reset; r.t+=dt; const k=Math.min(1,r.t/r.T), e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2; E.x=r.from+(27-r.from)*e;
     if(k>=1){ E.reset=null; E.x=27; E.trace=[]; E.state='config'; setElevInputs(true); E.dirty=true; } }
@@ -1248,6 +1304,7 @@ function updateElev(dt){
 }
 
 /* ---------- Reto 2: recorrido al trabajo ---------- */
+const COAST=.5, ROAD_END=312; // pérdida de velocidad sin pedales (m/s²) y fin de la calle de oficinas (x)
 const KMH=3.6, V_CRUISE=32/KMH, V_LIM=40/KMH, V_GOAL=30/KMH, BRAKE=3, REV_A=1.5, V_REV=-3, ACC1=2.5;
 const city1=new THREE.Group(), city2=new THREE.Group(), car=new THREE.Group();
 city1.visible=city2.visible=car.visible=false; scene.add(city1,city2,car);
@@ -1288,6 +1345,8 @@ function buildCity(){
       z-=d; } });
     for(let s=12;s<Lr-40;s+=32){ if(near(s,12)) continue; const sd=(Math.floor(s/32)%2)?1:-1; box(.12,5,.12,pole,sd*4.6,2.5,-s,grp,false); box(1.2,.08,.12,pole,sd*4.05,4.95,-s,grp,false); box(.5,.08,.25,headM,sd*3.55,4.9,-s,grp,false); }
     if(pal.trees){ const tm=M('#4f8a4a',{roughness:.9}), trunk=M('#6b4f3a'); for(let s=6;s<Lr-40;s+=15){ if(near(s,11)) continue; const sd=R()<.5?-1:1; cyl(.12,1.4,trunk,sd*5.3,.85,-s,grp,8); const c=new THREE.Mesh(new THREE.ConeGeometry(1,2.6,8),tm); c.position.set(sd*5.3,2.6,-s); grp.add(c); } }
+    // inicio de la avenida (detrás de la casa): barrera y árboles, el camino no sigue
+    if(inter){ endOfRoad(grp,{x:0,z:z0-12,alongX:false}); }
     // cruces reales: calle transversal con aceras, esquinas, pasos peatonales, línea de pare y semáforo
     if(inter) inter.forEach((I,k)=>{
       const zc=-I;
@@ -1315,6 +1374,14 @@ function buildCity(){
   const pt=canvasTex(512,256,(c)=>{ c.fillStyle='#0f4c8a'; rr(c,0,0,512,256,20); c.fill(); c.strokeStyle='#fff'; c.lineWidth=8; rr(c,10,10,492,236,14); c.stroke(); c.fillStyle='#fff'; c.font='700 150px "Chakra Petch", sans-serif'; c.textAlign='left'; c.textBaseline='middle'; c.fillText('P',44,132); c.font='600 44px "IBM Plex Sans", sans-serif'; c.fillText('Tu trabajo',170,100); c.font='500 32px "IBM Plex Sans", sans-serif'; c.fillText('Parqueadero',170,160); });
   const ps=new THREE.Mesh(new THREE.PlaneGeometry(2,1),new THREE.MeshBasicMaterial({map:pt.tex})); ps.position.set(4.8,4.3,0); parkSign.add(ps);
   buildCar();
+}
+/* Fin de un camino: barrera rayada y una hilera de árboles que cierran el paso */
+function endOfRoad(grp,{x,z,alongX}){
+  const stripe=canvasTex(256,64,(c,w,h)=>{ c.fillStyle='#f4f1ea'; c.fillRect(0,0,w,h); c.fillStyle='#e0412f'; for(let i=-h;i<w;i+=48){ c.beginPath(); c.moveTo(i,h); c.lineTo(i+24,h); c.lineTo(i+24+h,0); c.lineTo(i+h,0); c.closePath(); c.fill(); } });
+  const barM=new THREE.MeshStandardMaterial({map:stripe.tex,roughness:.7}), tm=M('#4f8a4a',{roughness:.9}), trunk=M('#6b4f3a');
+  const P=(a,b)=> alongX ? [x+b,z+a] : [x+a,z+b]; // a: a lo ancho de la vía, b: a lo largo
+  { const [px,pz]=P(0,0); const bar=new THREE.Mesh(new THREE.BoxGeometry(alongX?.4:9,.9,alongX?9:.4),barM); bar.position.set(px,.45,pz); grp.add(bar); }
+  for(let r=0;r<3;r++) for(let a=-11;a<=11;a+=2.4){ const [px,pz]=P(a+(r%2)*1.2,15+r*2.6); /* detrás del final del asfalto, sobre el pasto */ cyl(.15,1.6,trunk,px,.8,pz,grp,8); const c=new THREE.Mesh(new THREE.ConeGeometry(1.1,3,8),tm); c.position.set(px,3,pz); grp.add(c); }
 }
 /* Vehículo: sedán low-poly con cabina real (pilares, techo, vidrios, tablero, timón y cuadro de instrumentos) */
 function buildCar(){
@@ -1367,6 +1434,7 @@ function buildDowntown(I){
     for(let x=26;x<X1;){ const d=11+R()*9, w=9+R()*7, h=16+R()*26; box(d-1.2,h,w,CITY.down[Math.floor(R()*CITY.down.length)],x+d/2,h/2,zc+side*(8.3+w/2),downtown,false); x+=d; }
     for(let x=30;x<X1;x+=32){ box(.12,5,.12,CITY.pole,x,2.5,zc+side*4.6,downtown,false); box(.12,.08,1.2,CITY.pole,x,4.95,zc+side*4.05,downtown,false); box(.25,.08,.5,CITY.headM,x,4.9,zc+side*3.55,downtown,false); } });
   buildRoadblock(I);
+  endOfRoad(downtown,{x:ROAD_END+4,z:zc,alongX:true}); // fin de la calle de oficinas
 }
 /* Avenida cerrada por remodelación más adelante del cruce: barreras, escombros, conos y letrero de desvío */
 const BLOCK_D=40;
@@ -1389,9 +1457,9 @@ function buildRoadblock(I){
 }
 
 const D={state:'off'};
-function resetDrive(){ Object.assign(D,{block:null,head:0,Xs:0,Zs:0,stop:null,turn:null,uiT:0,state:'intro',phase:1,seg:1,s:0,x:0,v:0,a:0,t:0,trace:[[0,0]],xtrace:[[0,0]],route:[[0,0,0]],quizErr:0,parkErr:0,cruise:false,cruiseT:0,cruiseDone:false,I:null,Ik:0,crossQ:false,crossT:null,aUsed:{},lock:false,P:null,hold:{w:false,s:false},tEnd:null,board:0,wasMoving:false,turnY:null,turnX:null,dist:0,brakeStart:null}); }
+function resetDrive(){ Object.assign(D,{trials:[],accReady:false,moved:false,waitTold:false,block:null,head:0,Xs:0,Zs:0,stop:null,turn:null,uiT:0,state:'intro',phase:1,seg:1,s:0,x:0,v:0,a:0,t:0,trace:[[0,0]],xtrace:[[0,0]],route:[[0,0,0]],quizErr:0,parkErr:0,cruise:false,cruiseT:0,cruiseDone:false,I:null,Ik:0,crossQ:false,crossT:null,aUsed:{},lock:false,P:null,hold:{w:false,s:false},tEnd:null,board:0,wasMoving:false,turnY:null,turnX:null,dist:0,brakeStart:null}); }
 const dAcc=$('#dAcc');
-dAcc.addEventListener('input',()=>{ $('#odAcc').textContent=fmt(+dAcc.value,1)+' m/s²'; });
+dAcc.addEventListener('input',()=>{ $('#odAcc').textContent=fmt(+dAcc.value,1)+' m/s²'; if(D.phase===3){ D.moved=true; D.waitTold=false; } });
 function bindPedal(id,k){ const b=$(id); const on=e=>{ audio(); D.hold[k]=true; b.classList.add('on'); e.preventDefault(); }; const off=()=>{ if(D.hold) D.hold[k]=false; b.classList.remove('on'); };
   b.addEventListener('pointerdown',on); ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,off)); }
 bindPedal('#pedW','w'); bindPedal('#pedS','s');
@@ -1399,7 +1467,7 @@ bindPedal('#pedW','w'); bindPedal('#pedS','s');
 const PH={
   1:{tag:'Reto 2 · Avenida principal',title:'Avanza por la avenida',obj:'Mantén W para acelerar. Al llegar a 30 km/h se activa la conducción automática a 32 km/h. Mira la velocidad en el tablero y la gráfica v(t) en este panel.'},
   2:{tag:'Reto 2.2 · Vía cerrada por remodelación',title:'Frena y devuélvete',obj:'Más adelante la avenida está cerrada por remodelación: no puedes seguir. Mantén S para frenar hasta detenerte. Suelta, y vuelve a mantener S para ir en reversa hasta la zona verde antes del cruce, donde tomarás el desvío. Para detener la reversa usa W.'},
-  3:{tag:'Reto 2.2 · Vía correcta',title:'Controla la aceleración',obj:'Elige un valor en el mando de aceleración y mantén W. Prueba al menos dos valores distintos y compara la inclinación de v(t). Llega a 30 km/h.'},
+  3:{tag:'Reto 2.2 · Vía correcta',title:'Controla la aceleración',obj:'Mueve el mando de aceleración (abajo, junto al volante) para elegir un valor y mantén W hasta 30 km/h. El carro se detendrá: elige un valor distinto y repite. Compara la inclinación de las dos rectas en v(t).'},
   4:{tag:'Reto 2.2 · Llegada',title:'Estaciona en tu trabajo',obj:'Frena con S para detenerte dentro de la zona verde frente al parqueadero. El freno aplica una desaceleración constante de 3 m/s².'},
 };
 function setPhaseUI(){ const p=PH[D.phase]; $('#dTag').textContent=p.tag; $('#dTitle').textContent=p.title; $('#dObj').textContent=p.obj; $('#dAccField').hidden=D.phase<3; }
@@ -1408,7 +1476,7 @@ function dStatus(){
   if(D.state==='turning'){ t=`Conducción automática: girando a la derecha hacia la Calle ${D.Ik}…`; }
   else if(D.phase===1){ if(!D.cruise&&!D.cruiseDone) t=`Velocidad: ${fmt(Math.max(0,kmh),0)} de 30 km/h`; else if(D.I==null) t=`Conducción automática a 32 km/h · ${fmt(Math.min(D.cruiseT,5),1)} de 5 s con v(t) horizontal`; else t='Conducción automática · sigue recto por la avenida'; }
   else if(D.phase===2){ const d=D.s-D.stop; t= Math.abs(d)<=4 ? (D.v===0?'Estás detenido antes del cruce.':'Estás en la zona: detente (v = 0).') : `Zona antes del cruce: ${fmt(Math.abs(d),0)} m ${d>0?'atrás':'adelante'}`; ok=Math.abs(d)<=4; }
-  else if(D.phase===3){ const used=Object.entries(D.aUsed).filter(([k,v])=>v>=.8).map(([k])=>fmt(+k,1)); t=`Valores probados: ${used.length?used.join(' · ')+' m/s²':'ninguno'} (${Math.min(used.length,2)}/2) · ${fmt(Math.max(0,kmh),0)}/30 km/h`; }
+  else if(D.phase===3){ t= !D.accReady ? (D.v>.05 ? 'Deteniendo el carro para la siguiente prueba…' : D.trials.length ? `Prueba 1 lista con a = ${fmt(D.trials[0],1)} m/s². Mueve el mando a un valor DISTINTO para la prueba 2.` : 'Mueve el mando de aceleración para elegir un valor. El carro espera.') : `Prueba ${D.trials.length+1} de 2 · a = ${fmt(+dAcc.value,1)} m/s² · ${fmt(Math.max(0,kmh),0)}/30 km/h`; }
   else if(D.phase===4){ const d=D.P-D.s; t= Math.abs(d)<=4 ? 'Dentro de la zona: detente.' : `Zona de parqueo: ${fmt(Math.abs(d),0)} m ${d>0?'adelante':'atrás'}`; ok=Math.abs(d)<=4; }
   const el=$('#dStatus'); if(el.textContent!==t) el.textContent=t; el.className='status'+(ok?' ok':'');
 }
@@ -1484,16 +1552,16 @@ function showSummary2(){
   drawGraph($('#s2X'),{t0:0,t1:Math.ceil(D.t),y0:Math.min(0,...D.xtrace.map(p=>p[1]))-5,y1:Math.max(...D.xtrace.map(p=>p[1]))+15,scale:1.5,yLabel:'x (m)',tLabel:'t (s)',series:[{pts:D.xtrace,color:'#5ee0ff',width:4}]});
   drawGraph($('#s2V'),{t0:0,t1:Math.ceil(D.t),y0:-15,y1:45,scale:1.5,yLabel:'v (km/h)',tLabel:'t (s)',series:[{pts:D.trace,color:'#5ee0ff',width:4}],hlines:[{y:32,label:'32 km/h',color:'rgba(255,181,71,.8)'}]});
   $('#s2Ex').innerHTML=explainR2(err,medal,time); setExplain('s2',false);
-  hideModal(); $('#drivePanel').hidden=true; $('#speedo').hidden=true; $('#summary2').hidden=false; sfx.ok();
+  hideModal(); $('#drivePanel').hidden=true; $('#dAccField').hidden=true; $('#speedo').hidden=true; $('#summary2').hidden=false; sfx.ok();
 }
 function enterDrive(){
   audio(); hideAllUI(); buildCity(); S.mode='drive';
   city1.visible=true; car.visible=true; scene.background=SKY; scene.fog=new THREE.Fog('#b7cde0',45,190); hemi.intensity=1.5;
   resetDrive(); D.state='intro'; dAcc.value=1; $('#odAcc').textContent='1,0 m/s²'; parkSign.visible=false; city2.visible=false; zone.rotation.y=0; car.rotation.y=0; setDGraph('v');
-  $('#menuBtn').hidden=false; $('#sceneChip').textContent='Reto 2 · Recorrido al trabajo';
+  $('#menuBtn').hidden=false; $('#rmBtn').hidden=false; $('#sceneChip').textContent='Reto 2 · Recorrido al trabajo';
   car.position.set(2,0,0); camera.position.set(6.2,1.7,4.2); S.yaw=Math.atan2(4.2,4.2); S.pitch=-.12;
   showModal({center:true,tone:'info',eyebrow:'Reto 2 · Recorrido al trabajo',title:'Tu vehículo te espera',
-    html:'<p>Saliste del edificio. Conduce desde tu residencia hasta tu trabajo. La velocidad aparece en el <b>tablero del vehículo</b> y la gráfica v(t) en el <b>panel de la derecha</b> (su botón cambia a x(t)).</p><p>Controles: <span class="mono">W</span> acelerar · <span class="mono">S</span> frenar y reversa · arrastra para mirar. También puedes usar los pedales del panel.</p><p>En este simulador no hay fricción: si no aceleras ni frenas, la velocidad se mantiene.</p>',
+    html:'<p>Saliste del edificio. Conduce desde tu residencia hasta tu trabajo. La velocidad aparece en el <b>tablero del vehículo</b> y la gráfica v(t) en el <b>panel de la derecha</b> (su botón cambia a x(t)).</p><p>Controles: <span class="mono">W</span> acelerar · <span class="mono">S</span> frenar y reversa · arrastra para mirar. También puedes usar los pedales del panel.</p><p>Si sueltas los pedales, el carro pierde velocidad poco a poco, como un carro real.</p>',
     actions:[{label:'Subir al vehículo',onClick:()=>{ D.state='boarding'; D.board=0; D.from={x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw:S.yaw,pitch:S.pitch}; }}]});
 }
 
@@ -1510,8 +1578,11 @@ function updateDrive(dt){
     let a=0; const v0=D.v;
     if(D.cruise){ a= D.v<V_CRUISE ? ACC1 : 0; }
     else if(D.lock){ if(!inW&&!inS) D.lock=false; }
+    else if(D.phase===3&&!D.accReady){ a= D.v>0 ? -BRAKE : 0; // el carro se detiene y espera un valor nuevo del mando
+      if(inW&&!D.waitTold){ D.waitTold=true; sfx.err(); toast(D.trials.length?'Elige un valor DISTINTO en el mando de aceleración para la segunda prueba.':'Primero mueve el mando de aceleración para elegir un valor.',3000); } }
     else if(inW&&!inS){ a= D.v<0 ? BRAKE : accW; }
     else if(inS&&!inW){ a= D.v>0 ? -BRAKE : (revOK ? -REV_A : 0); }
+    else { a= D.v>0 ? -COAST : D.v<0 ? COAST : 0; } // sin pedales: pierde velocidad poco a poco (no sigue solo)
     // frenado de emergencia ante la vía cerrada: desaceleración constante (v(t) baja en recta), no un frenazo instantáneo
     if(D.seg===1 && D.block && D.v>0 && D.block-6-D.s < D.v*D.v/16+.5){ a=-8; if(!D.ebrake){ D.ebrake=true; sfx.err(); toast('Frenado de emergencia: la vía está cerrada.',2600); } } else if(D.v<=0) D.ebrake=false;
     let v=D.v+a*dt;
@@ -1522,6 +1593,8 @@ function updateDrive(dt){
     if(v0===0 && v<0 && D.phase===2 && D.crossT==null) D.crossT=D.t;
     D.a=(v-v0)/dt; D.v=v; D.t+=dt; D.s+=v*dt; D.x+=v*dt; D.dist+=Math.abs(v*dt);
     if(D.seg===1 && D.block && D.s>D.block-6 && D.v>0){ D.s=D.block-6; D.v=0; D.lock=true; } // seguridad: no se puede atravesar la obra
+    { const lo=D.seg===1?-25:-2, hi=D.seg===1?Infinity:ROAD_END-D.Xs; // límites del mapa: fin de las vías
+      if(D.s<lo||D.s>hi){ D.s=clamp(D.s,lo,hi); D.v=0; D.lock=true; if(!D.endTold){ D.endTold=true; sfx.err(); toast('Fin de la vía: no puedes seguir por aquí.',2600); } } else D.endTold=false; }
     if(D.phase===4 && v0>0 && inS && D.brakeStart==null) D.brakeStart=D.t;
     const lp=D.trace[D.trace.length-1]; if(D.t-lp[0]>=.1){ const [px,pz]=carPose(); D.trace.push([D.t,v*KMH]); D.xtrace.push([D.t,D.x]); D.route.push([px-2,-pz,v<0?1:0]); }
     // fases
@@ -1535,13 +1608,15 @@ function updateDrive(dt){
       if(!D.crossQ&&D.v<=-1.5){ D.crossQ=true; askQ2(); }
       if(D.crossQ&&D.v===0&&!inW&&!inS&&Math.abs(D.s-D.stop)<=4&&D.state==='drive') askTurn();
     } else if(D.phase===3){
-      if(inW&&a>0) D.aUsed[accW]=(D.aUsed[accW]||0)+dt;
-      const n=Object.values(D.aUsed).filter(x=>x>=.8).length;
-      if(n>=2&&D.v>=V_GOAL){ D.phase=4; D.P=D.s+60; zone.rotation.y=Math.PI/2; zone.position.set(D.Xs+D.P,0,D.Zs); zone.visible=true; parkSign.position.set(D.Xs+D.P+1,0,-D.I); parkSign.rotation.y=-Math.PI/2; parkSign.visible=true; setPhaseUI(); sfx.ok(); toast('GPS: el parqueadero de tu trabajo está a 60 m, a la derecha.',3800); }
+      // cada prueba va de 0 a 30 km/h con un valor del mando; luego el carro se detiene y pide un valor distinto
+      if(!D.accReady && D.moved && D.v<=.001 && !D.trials.includes(+dAcc.value)){ D.accReady=true; D.moved=false; sfx.click(); }
+      if(D.accReady && D.v>=V_GOAL){ D.trials.push(accW); D.accReady=false; D.moved=false; D.waitTold=false;
+        if(new Set(D.trials).size<2){ sfx.ok(); toast(`Prueba 1 lista con a = ${fmt(accW,1)} m/s². El carro se detiene: elige un valor distinto en el mando y vuelve a acelerar.`,5000); } }
+      if(new Set(D.trials).size>=2&&D.v>=V_GOAL){ D.phase=4; D.P=D.s+60; zone.rotation.y=Math.PI/2; zone.position.set(D.Xs+D.P,0,D.Zs); zone.visible=true; parkSign.position.set(D.Xs+D.P+1,0,-D.I); parkSign.rotation.y=-Math.PI/2; parkSign.visible=true; setPhaseUI(); sfx.ok(); toast('GPS: el parqueadero de tu trabajo está a 60 m, a la derecha.',3800); }
     } else if(D.phase===4){
       const moving=Math.abs(v0)>0;
       if(moving&&D.v===0){ const d=D.P-D.s; if(Math.abs(d)<=4){ D.state='done'; D.tEnd=performance.now(); sfx.chime(); toast('¡Llegaste a tu trabajo!',3000); setTimeout(()=>{ if(S.mode==='drive') askQ3(); },900); }
-        else { D.parkErr++; sfx.err(); toast(`Te detuviste a ${fmt(Math.abs(d),0)} m de la zona. Ajusta con ${d>0?'W':'S'}.`,3200); } }
+        else { if(inS) D.parkErr++; sfx.err(); toast(`Te detuviste a ${fmt(Math.abs(d),0)} m de la zona. Ajusta con ${d>0?'W':'S'}.`,3200); } }
     }
   } else if(D.state==='turning'){ // la conducción automática toma la curva con un perfil de velocidad suave
     const T=D.turn; T.tau+=dt; const u=Math.min(1,T.tau/T.dur), e=u*u*(3-2*u), de=6*u*(1-u)/T.dur, phi=Math.PI/2*e;
@@ -1557,6 +1632,7 @@ function updateDrive(dt){
   if(D.state!=='boarding'){ const bob=reduceMotion?0:Math.sin(D.t*22)*.004*Math.min(1,Math.abs(D.v)/8); camera.position.copy(car.localToWorld(DRV.clone())); camera.position.y+=bob; }
   // UI
   const gear= D.v<0?'R':D.v>0?'D':'N'; const g=$('#dGear'); if(g.textContent!==gear) g.textContent=gear;
+  $('#dAccField').classList.toggle('need',D.phase===3&&!D.accReady&&D.v<=.05); // resalta el mando cuando hay que usarlo
   $('#dErr').textContent=D.quizErr+D.parkErr; $('#dDist').textContent=fmt(D.dist,0)+' m';
   if(!D.tEnd&&D.t0) $('#dTime').textContent=mmss((performance.now()-D.t0)/1000);
   dStatus();
@@ -1608,10 +1684,12 @@ function showModal(o){
   modalEl.innerHTML=`<div class="eyebrow">${o.eyebrow||''}</div><h3>${o.title}</h3>${o.html?`<div class="m-body">${o.html}</div>`:''}${o.question?`<p class="m-q">${o.question}</p><div class="m-opts"></div><p class="m-fb"></p>`:''}<div class="m-actions"></div>`;
   const acts=modalEl.querySelector('.m-actions');
   const renderActions=list=>{ acts.innerHTML=''; list.forEach(ac=>{ const b=document.createElement('button'); b.className='btn'+(ac.ghost?' ghost':''); b.textContent=ac.label; b.onclick=()=>{ sfx.click(); hideModal(); ac.onClick&&ac.onClick(); }; acts.appendChild(b); }); const f=acts.querySelector('button'); if(f) f.focus({preventScroll:true}); };
-  if(o.options){ const boxEl=modalEl.querySelector('.m-opts'), fb=modalEl.querySelector('.m-fb');
+  if(o.options){ const boxEl=modalEl.querySelector('.m-opts'), fb=modalEl.querySelector('.m-fb'); let wrongs=0;
     o.options.forEach((op,i)=>{ const b=document.createElement('button'); b.className='m-opt'; b.innerHTML=`<span class="m-letter">${'ABCD'[i]}</span><span>${op.label}</span>`;
       b.onclick=()=>{ if(op.correct){ b.classList.add('right'); boxEl.querySelectorAll('button').forEach(x=>x.disabled=true); fb.className='m-fb good'; fb.innerHTML=o.right||'¡Correcto!'; sfx.ok(); renderActions(o.afterRight||[]); }
-        else { b.classList.add('wrong'); b.disabled=true; fb.className='m-fb bad'; fb.innerHTML='<b>Respuesta incorrecta.</b> '+(op.why||'Inténtalo de nuevo.'); sfx.err(); o.onWrong&&o.onWrong(op); } };
+        else { b.classList.add('wrong'); b.disabled=true; fb.className='m-fb bad'; fb.innerHTML='<b>Respuesta incorrecta.</b> '+(op.why||'Inténtalo de nuevo.'); sfx.err(); o.onWrong&&o.onWrong(op);
+          if(++wrongs>=3){ const ci=o.options.findIndex(x=>x.correct), btns=boxEl.querySelectorAll('button'); btns[ci].classList.add('right'); btns.forEach(x=>x.disabled=true);
+            fb.className='m-fb good'; fb.innerHTML=`<b>Te mostramos la respuesta correcta: ${o.options[ci].label}.</b> `+(o.right||'')+(op.why?`<br><span style="opacity:.85">Sobre tu última elección: ${op.why}</span>`:''); renderActions(o.afterRight||[]); } } };
       boxEl.appendChild(b); }); }
   renderActions(o.actions||[]);
   if(o.onShow) o.onShow();
@@ -1622,17 +1700,17 @@ function toast(msg,ms=3200){ ms=Math.max(ms,1800+msg.length*45); /* tiempo sufic
 
 /* ---------- modos ---------- */
 const S={mode:'menu',yaw:0,pitch:0}, V={yaw:0,pitch:0}; let lastMode=null;
-function hideAllUI(){ ['#menu','#guide','#params','#elevPanel','#summary','#floorDisp','#hint','#tip','#drivePanel','#speedo','#summary2','#sndBtn','#edgeArrow'].forEach(s=>$(s).hidden=true); hideModal(); resetGrab(); beacon.visible=false; $('#toast').hidden=true; $('#flash').classList.remove('on'); $('#fade').classList.remove('on');
+function hideAllUI(){ ['#menu','#guide','#params','#elevPanel','#summary','#floorDisp','#hint','#tip','#drivePanel','#dAccField','#speedo','#summary2','#sndBtn','#edgeArrow'].forEach(s=>$(s).hidden=true); hideModal(); resetGrab(); beacon.visible=false; $('#toast').hidden=true; $('#flash').classList.remove('on'); $('#fade').classList.remove('on');
   lab.visible=false; elev.visible=false; city1.visible=false; city2.visible=false; car.visible=false; zone.visible=false; scene.background=DARK; scene.fog=null; hemi.intensity=1.1; D.state='off';
   $('#hint').innerHTML='<kbd>W A S D</kbd> moverte · <kbd>Arrastrar</kbd> mirar · <kbd>Clic</kbd> interactuar'; }
 let R1=null;
-function enterMenu(){ hideAllUI(); S.mode='menu'; lab.visible=true; elev.visible=false; $('#menu').hidden=false; $('#menuBtn').hidden=true; $('#sceneChip').textContent='Menú principal'; E.state='off'; E.run=null; E.reset=null; scene.fog=null; $('#mTut').focus({preventScroll:true}); }
+function enterMenu(){ hideAllUI(); S.mode='menu'; lab.visible=true; elev.visible=false; $('#menu').hidden=false; $('#menuBtn').hidden=true; $('#rmBtn').hidden=true; $('#sceneChip').textContent='Menú principal'; E.state='off'; E.run=null; E.reset=null; scene.fog=null; $('#mTut').focus({preventScroll:true}); }
 function enterLab(){ audio(); hideAllUI(); buildSideScreens(); S.mode='lab'; lab.visible=true; elev.visible=false; scene.fog=null;
-  camera.position.set(0,1.6,1.4); S.yaw=0; S.pitch=-.06; $('#guide').hidden=false; $('#hint').hidden=false; $('#menuBtn').hidden=false; $('#sndBtn').hidden=false; walk.vx=walk.vz=0; $('#sceneChip').textContent='Tutorial · Laboratorio';
+  camera.position.set(0,1.6,1.4); S.yaw=0; S.pitch=-.06; $('#guide').hidden=false; $('#hint').hidden=false; $('#menuBtn').hidden=false; $('#rmBtn').hidden=false; $('#sndBtn').hidden=false; walk.vx=walk.vz=0; $('#sceneChip').textContent='Tutorial · Laboratorio';
   toast('Bienvenido al laboratorio de física. Sigue los pasos del panel.'); setStep(L.ok.every(Boolean)?0:L.step); if(L.finished&&L.ok.every(Boolean)){ L.free=true; renderGuide(); } }
 function enterElev(){ audio(); hideAllUI(); buildElevator(); S.mode='elev'; lab.visible=false; elev.visible=true; scene.fog=new THREE.Fog('#0b1119',8,26);
-  S.yaw=0; S.pitch=0; $('#menuBtn').hidden=false; $('#floorDisp').hidden=false; $('#sceneChip').textContent='Reto 1 · El ascensor';
-  Object.assign(E,{x:27,door:1,doorTarget:1,run:null,reset:null,trace:[],attempts:[],quizErr:0,verified:false,tEnd:null,shake:0,dirty:true,limitShown:false,state:'intro'});
+  S.yaw=0; S.pitch=0; $('#menuBtn').hidden=false; $('#rmBtn').hidden=false; $('#floorDisp').hidden=false; $('#sceneChip').textContent='Reto 1 · El ascensor';
+  Object.assign(E,{x:27,door:1,doorTarget:1,run:null,reset:null,trace:[],attempts:[],quizErr:0,verified:false,tEnd:null,shake:0,dirty:true,limitShown:false,state:'intro',errs:{},consec:0,lastErr:null});
   $('#eAtt').textContent='0'; $('#eTime').textContent='0:00'; $('#eLimit').hidden=true; $('#eSpeed').hidden=true;
   eIn.x0.value=0; eIn.v.value=1; eIn.t.value=10; syncElevOutputs(); setElevInputs(false);
   const tk=++E.token;
@@ -1681,10 +1759,48 @@ const endPtr=e=>{ if(ptr.active) ptr.active.onUp(); ptr.active=null; ptr.look=fa
 canvas.addEventListener('pointerup',endPtr); canvas.addEventListener('pointercancel',endPtr);
 canvas.addEventListener('pointerleave',()=>{ tip.hidden=true; });
 
+/* ---------- ambiente sonoro y efectos continuos (síntesis Web Audio, sin archivos externos) ---------- */
+const AU={ready:false,lastEX:null}; let noiseBuf=null, musicT=0, musicStep=0, cityT=5, thudT=0;
+function getNoise(a){ if(noiseBuf) return noiseBuf; const n=a.sampleRate*2, b=a.createBuffer(1,n,a.sampleRate), d=b.getChannelData(0); let br=0; for(let i=0;i<n;i++){ const w=Math.random()*2-1; br=(br+.02*w)/1.02; d[i]=w*.35+br*3; } return noiseBuf=b; }
+function mkNoise(a,type,freq,Q){ const s=a.createBufferSource(); s.buffer=getNoise(a); s.loop=true; const f=a.createBiquadFilter(); f.type=type; f.frequency.value=freq; f.Q.value=Q; const g=a.createGain(); g.gain.value=0; s.connect(f).connect(g).connect(a.destination); s.start(); return {s,f,g}; }
+function mkOsc(a,type,freq,lp){ const o=a.createOscillator(); o.type=type; o.frequency.value=freq; const f=a.createBiquadFilter(); f.type='lowpass'; f.frequency.value=lp; const g=a.createGain(); g.gain.value=0; o.connect(f).connect(g).connect(a.destination); o.start(); return {o,f,g}; }
+function aset(n,v,tc=.08){ if(n&&actx) n.g.gain.setTargetAtTime(v,actx.currentTime,tc); }
+function initAudio(){ const a=actx; if(!a||AU.ready) return; AU.ready=true;
+  AU.rail=mkNoise(a,'lowpass',380,1.2);                                   // rodadura del carrito en el riel
+  AU.lift=mkOsc(a,'sawtooth',52,240); AU.liftN=mkNoise(a,'bandpass',180,1.5); // motor y roce del ascensor
+  AU.eng1=mkOsc(a,'sawtooth',42,420); AU.eng2=mkOsc(a,'square',21,180);     // motor del carro
+  AU.brake=mkNoise(a,'bandpass',2600,6);                                   // chirrido al frenar
+  AU.city=mkNoise(a,'lowpass',520,.5);                                     // murmullo de la ciudad
+}
+function whoosh(dur=.35,vol=.05,lo=300,hi=2400){ const a=actx; if(!a) return; const s=a.createBufferSource(); s.buffer=getNoise(a); const f=a.createBiquadFilter(); f.type='bandpass'; f.Q.value=1.2; const g=a.createGain(), t=a.currentTime;
+  f.frequency.setValueAtTime(lo,t); f.frequency.exponentialRampToValueAtTime(hi,t+dur); g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+dur*.3); g.gain.exponentialRampToValueAtTime(.0001,t+dur); s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t+dur+.05); }
+function thud(k=1){ const a=actx; if(!a||thudT>0) return; thudT=.06; tone(90+50*k,.13,'sine',.1*k); const s=a.createBufferSource(); s.buffer=getNoise(a); const f=a.createBiquadFilter(); f.type='lowpass'; f.frequency.value=900; const g=a.createGain(), t=a.currentTime;
+  g.gain.setValueAtTime(.14*k,t); g.gain.exponentialRampToValueAtTime(.0001,t+.09); s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t+.12); }
+const CHORDS=[[261.6,329.6,392,493.9],[220,261.6,329.6,392],[293.7,349.2,440,523.3],[196,246.9,293.7,349.2]]; // Cmaj7 · Am7 · Dm7 · G7
+function musicNote(f,t,dur,vol){ const a=actx, o=a.createOscillator(), o2=a.createOscillator(), g=a.createGain(), g2=a.createGain(); o.type='sine'; o2.type='triangle'; o.frequency.value=f; o2.frequency.value=f*2; g2.gain.value=.25;
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.02); g.gain.exponentialRampToValueAtTime(.0001,t+dur); o.connect(g); o2.connect(g2).connect(g); g.connect(a.destination); o.start(t); o2.start(t); o.stop(t+dur+.05); o2.stop(t+dur+.05); }
+function updateAudio(dt){
+  const a=actx; if(!a) return; if(!AU.ready) initAudio(); if(a.state!=='running') return; thudT=Math.max(0,thudT-dt);
+  const lab=S.mode==='lab', el=S.mode==='elev', dr=S.mode==='drive' && ['drive','turning','pause','done'].includes(D.state);
+  // tutorial: rodadura proporcional a la rapidez del carrito sobre el riel
+  const rv=lab?Math.min(1,Math.abs(L.vs)/.6):0; aset(AU.rail,rv*.2); AU.rail.f.frequency.setTargetAtTime(260+rv*520,a.currentTime,.1);
+  // ascensor: motor mientras sube o baja (más agudo cuanto más rápido) y música ambiental suave
+  let ls=0; if(el&&AU.lastEX!=null&&dt>0) ls=Math.min(1,Math.abs(E.x-AU.lastEX)/dt/2.5); AU.lastEX=el?E.x:null;
+  const mv=el&&(E.run||E.reset); aset(AU.lift,mv?.045+.04*ls:0,.15); aset(AU.liftN,mv?.05:0,.15); AU.lift.o.frequency.setTargetAtTime(46+ls*34,a.currentTime,.2);
+  if(el){ musicT-=dt; if(musicT<=0){ const t=a.currentTime+.05, ch=CHORDS[Math.floor(musicStep/4)%4]; musicNote(ch[musicStep%4],t,1.6,.016); if(musicStep%4===0) musicNote(ch[0]/2,t,3.4,.02); musicStep++; musicT=.55; } } else musicT=0;
+  // vehículo: motor según rapidez y acelerador, chirrido al frenar fuerte y ambiente de ciudad
+  const sp=dr?Math.abs(D.v):0, thr=dr&&D.a>.2?1:0;
+  aset(AU.eng1,dr?.03+.03*Math.min(1,sp/11)+.025*thr:0,.12); aset(AU.eng2,dr?.025+.02*thr:0,.12);
+  const ef=38+sp*5.5+thr*10; AU.eng1.o.frequency.setTargetAtTime(ef,a.currentTime,.15); AU.eng2.o.frequency.setTargetAtTime(ef/2,a.currentTime,.15); AU.eng1.f.frequency.setTargetAtTime(300+sp*40+thr*220,a.currentTime,.15);
+  aset(AU.brake,dr&&D.a<-1.5&&sp>.6?.018+.02*Math.min(1,sp/8):0,.05);
+  aset(AU.city,S.mode==='drive'?.05:0,.4);
+  if(S.mode==='drive'){ cityT-=dt; if(cityT<=0){ cityT=6+Math.random()*9; if(Math.random()<.5){ tone(415,.3,'square',.007); tone(349,.3,'square',.007,.35); } else whoosh(.9,.025,200,900); } }
+}
+
 /* ---------- bucle ---------- */
 let clock=0, last=performance.now();
 function frame(now){
-  const dt=Math.min(.05,(now-last)/1000); last=now; clock+=dt;
+  const dt=Math.max(0,Math.min(.05,(now-last)/1000)); // el primer cuadro puede traer una marca de tiempo anterior: nunca negativo last=now; clock+=dt;
   if(S.mode==='menu'){ camera.position.set(.9,1.75,3.3); S.yaw=.16+.1*Math.sin(clock*.18); S.pitch=-.12; updateLab(dt); }
   else if(S.mode==='lab') updateLab(dt);
   else if(S.mode==='elev') updateElev(dt);
@@ -1693,6 +1809,7 @@ function frame(now){
   if(S.mode==='lab' && lastMode==='lab'){ const k=1-Math.exp(-dt*22); V.yaw+=(S.yaw-V.yaw)*k; V.pitch+=(S.pitch-V.pitch)*k; } else { V.yaw=S.yaw+(S.mode==='drive'?D.head||0:0); V.pitch=S.pitch; } // en el carro, la mirada se suma al rumbo del vehículo
   lastMode=S.mode;
   camera.rotation.set(V.pitch,V.yaw,0);
+  updateAudio(dt);
   renderer.render(scene,camera);
   requestAnimationFrame(frame);
 }
