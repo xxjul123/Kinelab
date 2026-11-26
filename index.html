@@ -1,0 +1,1687 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexora EMI Prototipo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Mundo único oscuro: laboratorio nocturno con hologramas cian y acentos ámbar de seguridad. Paneles flotantes sobre la escena 3D. */
+  --bg:#0b1119;
+  --panel:rgba(12,21,32,.88);
+  --edge:rgba(94,224,255,.32);
+  --ink:#e6eef6;
+  --muted:#a6b8c9;          /* más contraste sobre paneles translúcidos (antes #8ea3b8) */
+  --soft:#c9d6e2;           /* texto secundario legible */
+  /* Semántica de color (una sola regla en toda la experiencia):
+     cian = interactivo / dato en vivo · ámbar = concepto o tu configuración · verde = logrado · rojo = peligro */
+  --holo:#5ee0ff;
+  --amber:#ffb547;
+  --good:#5fe3a1;
+  --danger:#ff5d6c;
+  --display:"Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --body:"IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);overflow:hidden;font-size:15px;line-height:1.45}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;letter-spacing:.02em}
+p{margin:0}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:12px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 14px 40px rgba(0,0,0,.4)}
+.eyebrow{font:600 12.5px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--holo)}
+.lede{color:var(--soft)}
+.btn{font:600 15px var(--body);color:#05131c;background:var(--holo);border:0;border-radius:8px;padding:11px 18px;cursor:pointer;transition:filter .15s, transform .15s, box-shadow .2s}
+.btn:hover:not(:disabled){filter:brightness(1.12)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--edge)}
+.btn.amber{background:var(--amber)}
+.btn:disabled{cursor:not-allowed;background:rgba(142,163,184,.16);color:#8296a8;box-shadow:none;animation:none}
+.btn.ghost:disabled{background:transparent;color:#7d8fa0;border-color:rgba(142,163,184,.2)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.link{background:none;border:0;color:var(--muted);font:500 13.5px var(--body);cursor:pointer;text-decoration:underline;padding:0}
+.link:hover{color:var(--ink)}
+/* Etiqueta corta que nombra el rol de un bloque (Tu tarea, Concepto, Objetivo…) */
+.tag{display:inline-block;font:700 11.5px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;padding:4px 7px;border-radius:5px;background:rgba(94,224,255,.16);color:var(--holo)}
+.tag.amber{background:rgba(255,181,71,.16);color:var(--amber)}
+/* Bloque de acción principal: lo primero que el ojo debe leer en un panel */
+.task{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:10px;background:rgba(94,224,255,.07);border:1px solid rgba(94,224,255,.35);box-shadow:inset 3px 0 0 var(--holo)}
+.task p{font-size:16px;line-height:1.5;color:var(--ink)}
+.task b{color:var(--holo)}
+.task .tag{align-self:flex-start}
+/* Botón que ya está listo: brilla para guiar el siguiente paso */
+.btn.ready{box-shadow:0 0 0 3px rgba(94,224,255,.25),0 0 18px rgba(94,224,255,.55);animation:ready 1.6s ease-in-out infinite}
+@keyframes ready{50%{box-shadow:0 0 0 5px rgba(94,224,255,.12),0 0 26px rgba(94,224,255,.75)}}
+
+/* HUD */
+#hud{position:fixed;top:14px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;pointer-events:none;gap:12px}
+#hud > *{pointer-events:auto}
+.brand{display:flex;align-items:center;gap:10px}
+.brand b{font:700 18px var(--display);letter-spacing:.22em}
+.chip{font:600 12.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:7px 11px;border-radius:999px;border:1px solid var(--edge);color:var(--holo);background:rgba(12,21,32,.8)}
+#hint{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);font:500 14px var(--body);color:var(--soft);background:rgba(8,14,22,.86);border:1px solid rgba(142,163,184,.28);padding:8px 14px;border-radius:999px;white-space:nowrap;pointer-events:none;display:flex;gap:6px;align-items:center}
+kbd{font:600 12.5px/1 var(--mono);color:var(--ink);background:rgba(142,163,184,.18);border:1px solid rgba(142,163,184,.35);border-bottom-width:2px;border-radius:5px;padding:3px 6px;white-space:nowrap}
+
+/* Menú */
+#menu{position:fixed;inset:0;display:flex;align-items:center;background:linear-gradient(90deg,rgba(8,13,20,.94) 0%,rgba(8,13,20,.72) 42%,rgba(8,13,20,.05) 78%);overflow:auto}
+.menu-inner{width:min(500px,calc(100% - 32px));margin:24px 0 24px clamp(16px,7vw,96px);display:flex;flex-direction:column;gap:16px}
+#menu h1{font-size:clamp(40px,6vw,64px);font-weight:700;letter-spacing:.2em;line-height:1}
+#menu h1 span{color:var(--holo)}
+.opts{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.opt{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;text-align:left;background:rgba(14,26,40,.8);border:1px solid rgba(142,163,184,.22);border-left:3px solid var(--holo);color:var(--ink);padding:14px 16px;border-radius:10px;cursor:pointer;transition:border-color .15s, background .15s, transform .15s}
+.opt:hover:not(:disabled){background:rgba(20,38,56,.92);border-color:var(--edge);transform:translateX(3px)}
+.opt:disabled{opacity:.5;cursor:not-allowed;border-left-color:var(--muted)}
+.opt .k{grid-row:1 / span 2;font:700 15px var(--mono);color:var(--holo);align-self:start;padding-top:3px}
+.opt:disabled .k{color:var(--muted)}
+.opt .t{font:600 18.5px var(--display);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.opt .d{color:var(--soft);font-size:14.5px;line-height:1.45}
+.opt .start{font:700 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;padding:4px 7px;border-radius:5px;background:var(--holo);color:#05131c}
+.note{font-size:14px;color:var(--soft);border-top:1px solid rgba(142,163,184,.2);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.ctrls{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;font-size:14px;color:var(--soft)}
+.ctrls span{display:flex;gap:7px;align-items:center}
+
+/* Guía tutorial — patrón de lectura: paso → título → TU TAREA → progreso → botón */
+#guide{position:fixed;left:16px;top:62px;width:min(380px,calc(100% - 32px));padding:18px;display:flex;flex-direction:column;gap:14px;max-height:calc(100% - 130px);overflow:auto}
+#guide h2{font-size:24px;line-height:1.15}
+.g-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.g-min{background:transparent;border:1px solid rgba(142,163,184,.35);color:var(--soft);border-radius:6px;font:600 13px var(--body);padding:5px 9px;cursor:pointer}
+.g-min:hover{color:var(--ink);border-color:var(--edge)}
+.g-foot{display:flex;justify-content:flex-end;margin-top:-4px}
+#guide.min .task,#guide.min .concept,#guide.min .g-foot{display:none}
+#guide.min{gap:10px}
+.dots{display:flex;gap:6px}
+.dots i{flex:1;height:5px;border-radius:3px;background:rgba(142,163,184,.25)}
+.dots i.on{background:var(--holo)}
+.dots i.done{background:var(--good)}
+.concept{display:flex;flex-direction:column;gap:6px;border-left:3px solid var(--amber);padding:10px 12px;background:rgba(255,181,71,.06);border-radius:0 8px 8px 0;font-size:14.5px;color:var(--soft)}
+.concept b{font-family:var(--mono);color:var(--amber)}
+.concept .tag{align-self:flex-start}
+.concept strong{color:var(--ink);font-weight:700}
+/* Progreso / retroalimentación: siempre visible, con estado de color */
+.status{font:500 14.5px/1.45 var(--body);color:#cfe9f3;display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:8px;background:rgba(94,224,255,.06);border:1px dashed rgba(94,224,255,.35)}
+.status:empty{display:none}
+.status.ok{color:#d6fbe8;background:rgba(95,227,161,.12);border:1px solid rgba(95,227,161,.55)}
+.status::before{content:"";flex:0 0 10px;height:10px;margin-top:5px;border-radius:50%;background:var(--holo);box-shadow:0 0 8px currentColor}
+.status.ok::before{content:"✓";flex:0 0 auto;height:auto;margin-top:0;background:none;box-shadow:none;color:var(--good);font:700 15px/1.45 var(--body)}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+
+/* Parámetros tutorial */
+#params{position:fixed;right:16px;bottom:16px;width:min(340px,calc(100% - 32px));padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+.field{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center}
+.field label{font-size:15px;color:var(--ink);font-weight:500}
+.field output{font:700 16px var(--mono);color:var(--amber);font-variant-numeric:tabular-nums}
+.field input{grid-column:1 / -1;width:100%;accent-color:var(--holo);height:22px}
+.p-sec{font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-top:1px solid rgba(142,163,184,.2);padding-top:12px}
+
+/* Ascensor */
+#elevPanel{position:fixed;right:16px;top:62px;bottom:16px;width:min(430px,calc(100% - 32px));padding:18px;display:flex;flex-direction:column;gap:14px;overflow:auto;transition:opacity .25s, filter .25s}
+#elevPanel h2{font-size:23px}
+#eGraph,#sGraph{width:100%;height:auto;display:block;border-radius:10px}
+.stats{display:flex;gap:8px;flex-wrap:wrap;font:500 13.5px var(--mono);color:var(--soft)}
+.stats > span{padding:5px 10px;border-radius:999px;background:rgba(142,163,184,.12);border:1px solid rgba(142,163,184,.22)}
+.stats b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.stats .warn{color:var(--amber);border-color:rgba(255,181,71,.45);background:rgba(255,181,71,.1)}
+/* Mientras hay un mensaje importante, los paneles de fondo ceden protagonismo */
+body.modal-open #elevPanel,body.modal-open #drivePanel,body.modal-open #params{opacity:.5;filter:saturate(.5)}
+#floorDisp{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#07090c;border:1px solid #2b333c;border-radius:8px;padding:6px 16px;font:700 30px var(--mono);color:#ff9d3a;text-shadow:0 0 12px rgba(255,140,40,.7);min-width:110px;justify-content:center}
+#floorDisp small{font:600 10px var(--mono);letter-spacing:.14em;color:#8b6a45;text-shadow:none}
+#floorDisp .arrow{font-size:20px;width:18px}
+
+/* Modal */
+#modal{position:fixed;left:16px;bottom:16px;width:min(540px,calc(100% - 32px));padding:18px;display:flex;flex-direction:column;gap:12px;max-height:calc(100% - 100px);overflow:auto;border-top:3px solid var(--holo)}
+#modal.center{left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%)}
+/* Modo pregunta: todo lo demás se desenfoca y se bloquea; solo se lee y responde la pregunta */
+#backdrop{position:fixed;inset:0;z-index:20;background:rgba(4,8,14,.55);backdrop-filter:blur(8px) saturate(.6);-webkit-backdrop-filter:blur(8px) saturate(.6);animation:bdIn .25s ease-out}
+@keyframes bdIn{from{opacity:0}to{opacity:1}}
+body.quiz-open #modal{z-index:21;width:min(620px,calc(100% - 32px));max-height:calc(100% - 48px);box-shadow:0 24px 80px rgba(0,0,0,.6),0 0 0 1px rgba(94,224,255,.25)}
+#modal.tone-warn{border-top-color:var(--amber)}
+#modal.tone-warn .eyebrow{color:var(--amber)}
+#modal.tone-danger{border-top-color:var(--danger)}
+#modal.tone-danger .eyebrow{color:var(--danger)}
+#modal.tone-good{border-top-color:var(--good)}
+#modal.tone-good .eyebrow{color:var(--good)}
+#modal h3{font-size:23px;line-height:1.2}
+.m-body{color:var(--soft);display:flex;flex-direction:column;gap:10px;font-size:15.5px;line-height:1.5}
+.m-body b{color:var(--ink)}
+/* La pregunta es la acción principal del modal: bloque destacado */
+.m-q{font:600 16.5px/1.45 var(--body);color:var(--ink);padding:10px 12px;border-radius:8px;background:rgba(94,224,255,.07);border-left:3px solid var(--holo)}
+.m-opts{display:flex;flex-direction:column;gap:8px}
+.m-opt{display:flex;gap:12px;align-items:flex-start;text-align:left;background:rgba(20,34,50,.9);color:var(--ink);border:1px solid rgba(142,163,184,.3);border-radius:8px;padding:11px 13px;font:500 15px/1.4 var(--body);cursor:pointer;transition:border-color .15s, background .15s}
+.m-opt:hover:not(:disabled){border-color:var(--holo);background:rgba(28,48,70,.95)}
+.m-opt .m-letter{flex:0 0 24px;height:24px;display:grid;place-items:center;border-radius:6px;background:rgba(94,224,255,.14);font:700 13px var(--mono);color:var(--holo)}
+.m-opt.right{border-color:var(--good);background:rgba(95,227,161,.12)}
+.m-opt.right .m-letter{color:var(--good)}
+.m-opt.wrong{border-color:var(--danger);background:rgba(255,93,108,.1);opacity:.85}
+.m-opt.wrong .m-letter{color:var(--danger)}
+.m-opt:disabled{cursor:default}
+.m-fb:empty{display:none}
+.m-fb{font-size:15px;line-height:1.5;padding:10px 12px;border-radius:8px}
+.m-fb.good{background:rgba(95,227,161,.1);color:#bff3d9}
+.m-fb.bad{background:rgba(255,93,108,.1);color:#ffc9cf}
+.m-actions{display:flex;gap:10px;flex-wrap:wrap}
+.m-actions:empty{display:none}
+.mono{font-family:var(--mono);color:var(--amber)}
+
+/* Resumen */
+#summary,#summary2{position:fixed;inset:0;background:rgba(6,10,15,.78);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+.sum-card{width:min(960px,100%);padding:24px;display:flex;flex-direction:column;gap:20px;max-height:100%;overflow:auto}
+.sum-head{display:flex;gap:20px;align-items:center}
+.sum-head h2{font-size:30px}
+.sum-head .lede{font-size:16px}
+.medal{flex:0 0 88px;height:88px;border-radius:50%;display:grid;place-items:center;font:700 15px var(--display);letter-spacing:.14em;color:#1b1206;box-shadow:inset 0 -6px 12px rgba(0,0,0,.25),0 0 0 4px rgba(255,255,255,.08)}
+.medal.oro{background:radial-gradient(circle at 35% 30%,#fff1b8,#f2c14e 45%,#b8861c)}
+.medal.plata{background:radial-gradient(circle at 35% 30%,#ffffff,#c9d3dd 45%,#808c98)}
+.medal.bronce{background:radial-gradient(circle at 35% 30%,#ffd9b5,#cd8a4f 45%,#8a5228)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tile{border:1px solid rgba(142,163,184,.22);border-radius:10px;padding:12px 14px;background:rgba(14,26,40,.5)}
+.tile span{display:block;font:600 12.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tile b{font:700 28px var(--mono);font-variant-numeric:tabular-nums}
+.sum-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;align-items:start}
+.sum-grid h3,.sum-card h3{font-size:17px;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;padding:9px 7px;border-bottom:1px solid rgba(142,163,184,.18);vertical-align:middle}
+th{font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+td.n{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.pill{font:600 12.5px var(--mono);padding:4px 9px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:rgba(95,227,161,.15);color:var(--good)}
+.pill.bad{background:rgba(255,93,108,.14);color:#ff9aa4}
+.pill.warn{background:rgba(255,181,71,.14);color:var(--amber)}
+.concepts{display:flex;flex-wrap:wrap;gap:8px}
+.concepts span{font-size:14.5px;border:1px solid var(--edge);border-radius:999px;padding:6px 12px;color:#cfe9f3;background:rgba(94,224,255,.05)}
+
+#drivePanel{position:fixed;right:16px;top:62px;width:min(410px,calc(100% - 32px));max-height:calc(100% - 78px);padding:18px;display:flex;flex-direction:column;gap:12px;overflow:auto;transition:opacity .25s, filter .25s}
+#drivePanel h2{font-size:23px}
+/* Selector de gráfica (una sola gráfica a la vez) */
+.seg{display:flex;gap:4px;padding:4px;border-radius:10px;background:rgba(8,14,22,.7);border:1px solid rgba(142,163,184,.25)}
+.seg button{flex:1;font:600 14.5px var(--body);padding:8px 10px;border-radius:7px;border:0;background:transparent;color:var(--soft);cursor:pointer;transition:background .15s,color .15s}
+.seg button[aria-pressed="true"]{background:var(--holo);color:#05131c}
+.seg button:hover:not([aria-pressed="true"]){color:var(--ink);background:rgba(94,224,255,.1)}
+.pedals{display:grid;grid-template-columns:1fr 1.3fr;gap:10px}
+.pedal{font:600 15px var(--body);padding:14px 10px;border-radius:10px;border:1px solid rgba(255,93,108,.5);background:rgba(255,93,108,.12);color:#ffd0d5;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
+.pedal.go{border-color:rgba(95,227,161,.5);background:rgba(95,227,161,.12);color:#c9f7df}
+.pedal.on{filter:brightness(1.5)}
+#speedo{position:fixed;left:50%;top:12px;transform:translateX(-50%);display:grid;justify-items:center;gap:0;padding:8px 20px 10px;background:rgba(8,14,22,.82);border:1px solid var(--edge);border-radius:14px;pointer-events:none}
+#speedo b{font:700 38px/1 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+#speedo span{font:600 12px var(--mono);letter-spacing:.14em;color:var(--holo)}
+#speedo small{font:500 13px var(--mono);color:var(--soft);margin-top:4px;font-variant-numeric:tabular-nums}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s}
+#fade.on{opacity:1}
+.sum3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.sum3 canvas{width:100%;height:auto;display:block;border-radius:10px}
+.sum3 h3{font-size:16px;margin-bottom:8px}
+textarea.copybox{width:100%;min-height:140px;background:#06101a;color:var(--ink);border:1px solid var(--edge);border-radius:8px;font:12.5px var(--mono);padding:10px}
+@media (max-width:760px){ .sum3{grid-template-columns:1fr} #drivePanel{top:auto;bottom:16px;max-height:52%} #speedo{top:56px} }
+#tip{position:fixed;pointer-events:none;font:500 14px var(--body);background:rgba(8,14,22,.92);border:1px solid var(--edge);color:var(--ink);padding:6px 10px;border-radius:6px;transform:translate(14px,14px);max-width:260px}
+#flash{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 160px 40px rgba(255,40,60,.55);opacity:0;transition:opacity .2s}
+#flash.on{opacity:1;animation:pulse .5s infinite alternate}
+@keyframes pulse{from{opacity:.45}to{opacity:1}}
+#toast{position:fixed;top:96px;left:50%;transform:translateX(-50%);padding:13px 20px 13px 18px;font:600 16px/1.45 var(--body);color:var(--ink);text-align:left;width:max-content;max-width:min(600px,calc(100% - 32px));border-color:rgba(94,224,255,.6);box-shadow:inset 4px 0 0 var(--holo),0 14px 40px rgba(0,0,0,.45),0 0 24px rgba(94,224,255,.18);z-index:6}
+#loading{position:fixed;inset:0;display:grid;place-items:center;font:600 14px var(--mono);color:var(--muted)}
+
+/* Menú con teclado */
+.opt:focus-visible{background:rgba(20,38,56,.92);border-color:var(--edge);transform:translateX(3px);outline:2px solid var(--amber);outline-offset:2px}
+/* Señalización */
+.hud-r{display:flex;gap:8px;align-items:center}
+#sndBtn{font-size:14px;padding:9px 13px}
+#sndBtn[aria-pressed="false"]{color:var(--muted)}
+#edgeArrow{position:fixed;left:0;top:0;width:0;height:0;pointer-events:none;z-index:4}
+#edgeArrow .ea-rot{position:absolute;left:-26px;top:-26px;width:52px;height:52px;display:grid;place-items:center;filter:drop-shadow(0 0 10px rgba(94,224,255,.85))}
+#edgeArrow .ea-lbl{position:absolute;transform:translate(-50%,34px);font:600 14px var(--body);color:var(--ink);background:rgba(8,14,22,.9);border:1px solid var(--edge);padding:3px 8px;border-radius:6px;white-space:nowrap}
+/* Explicación de medallas e historial */
+.btn.small{padding:5px 10px;font-size:13px;white-space:nowrap}
+tr.sel td{background:rgba(94,224,255,.09)}
+.explain{display:flex;flex-direction:column;gap:12px}
+.explain > .btn{align-self:flex-start}
+.explain-body{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.ex-card{border:1px solid rgba(142,163,184,.22);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;background:rgba(14,26,40,.55)}
+.ex-card h4{margin:0;font:600 15.5px var(--display);color:var(--holo);letter-spacing:.02em}
+.ex-card p,.ex-card li{font-size:14.5px;color:#d3dee8}
+.ex-card ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.graph-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.graph-head h3{margin:0 !important}
+.graph-cap{font-size:14px;color:#d3dee8;margin-top:8px}
+@media (max-width:760px){ .explain-body{grid-template-columns:1fr} }
+
+@media (max-width:760px){
+  #elevPanel{top:auto;height:58%;left:16px;width:auto}
+  #modal{bottom:auto;top:62px}
+  .sum-grid{grid-template-columns:1fr}
+  #hint{display:none}
+  #guide{max-height:45%}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none !important;animation:none !important}
+}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="-1" aria-label="Escena 3D del laboratorio virtual"></canvas>
+<div id="loading">Cargando laboratorio…</div>
+
+<header id="hud">
+  <div class="brand"><b>NEXORA</b><span class="chip" id="sceneChip">Menú principal</span></div>
+  <div class="hud-r"><button class="btn ghost" id="sndBtn" hidden aria-pressed="true" title="Activa o silencia el sonido que suena cerca del objetivo">🔊 Guía sonora</button><button class="btn ghost" id="menuBtn" hidden>Menú</button></div>
+</header>
+<div id="edgeArrow" hidden><div class="ea-rot"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><path d="M6 22 L30 22 M20 10 L34 22 L20 34" fill="none" stroke="#05131c" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 22 L30 22 M20 10 L34 22 L20 34" fill="none" stroke="#5ee0ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div><span class="ea-lbl"></span></div>
+
+<div id="hint" hidden><kbd>W A S D</kbd> moverte · <kbd>Arrastrar</kbd> mirar · <kbd>Clic</kbd> interactuar</div>
+
+<div id="floorDisp" hidden><span class="arrow" id="fArrow"></span><span id="fNum">10</span><small>PISO</small></div>
+
+<main id="menu">
+  <div class="menu-inner">
+    <div class="eyebrow">UAO · Media Lab · Física 1</div>
+    <h1>NEX<span>O</span>RA</h1>
+    <p class="lede">Experiencia multimedia interactiva para aprender a leer las gráficas de posición-tiempo x(t) y velocidad-tiempo v(t).</p>
+    <div class="opts">
+      <button class="opt" id="mTut"><span class="k">01</span><span class="t">Tutorial · Laboratorio de cinemática <span class="start">Empieza aquí</span></span><span class="d">Mueve el carrito, cambia la gráfica y desplaza el origen. Observa cómo se dibuja x(t) en tiempo real. 4 pasos.</span></button>
+      <button class="opt" id="mR1"><span class="k">02</span><span class="t">Reto 1 · El ascensor</span><span class="d">Configura x₀, v y t para bajar del piso 10 al piso 1 de forma segura. Retroalimentación por niveles y medalla.</span></button>
+      <button class="opt" id="mR2"><span class="k">03</span><span class="t">Reto 2 · Recorrido al trabajo</span><span class="d">Conduce por la ciudad leyendo v(t): velocidad constante, marcha atrás, aceleración y frenado hasta estacionar.</span></button>
+    </div>
+    <div class="note"><p>Prototipo de escritorio de la experiencia en realidad virtual.</p>
+      <div class="ctrls" aria-label="Controles"><span><kbd>Arrastrar</kbd> mirar con el mouse</span><span><kbd>W A S D</kbd> caminar</span><span><kbd>Clic</kbd> objetos que brillan</span><span><kbd>↑</kbd><kbd>↓</kbd> elegir · <kbd>Enter</kbd> entrar</span></div></div>
+  </div>
+</main>
+
+<aside id="guide" class="panel" hidden></aside>
+
+<aside id="params" class="panel" hidden>
+  <div class="eyebrow">Pantalla de control</div>
+  <div id="pSliders">
+    <div class="field"><label for="px0">Posición inicial x₀</label><output id="opx0">0,50 m</output><input type="range" id="px0" min="0" max="3" step="0.05" value="0.5"></div>
+    <div class="field" style="margin-top:10px"><label for="pv">Velocidad v (pendiente)</label><output id="opv">0,30 m/s</output><input type="range" id="pv" min="-0.6" max="0.6" step="0.05" value="0.3"></div>
+  </div>
+  <p id="pInfo" class="lede" style="font-size:13.5px" hidden></p>
+  <button class="btn" id="pPlay">Reproducir</button>
+</aside>
+
+<aside id="elevPanel" class="panel" hidden>
+  <div class="eyebrow">Reto 1 · El ascensor</div>
+  <h2>Baja del piso 10 al piso 1</h2>
+  <div class="task"><span class="tag">Tu tarea</span><p>Configura la gráfica x(t) del descenso. Cada piso mide <b>3 m</b> y el piso 1 está en <b>x = 0 m</b>.</p></div>
+  <div class="stats"><span>Intentos <b id="eAtt">0</b></span><span>Tiempo <b id="eTime">0:00</b></span><span id="eSpeed" class="warn" hidden></span><span id="eLimit" class="warn" hidden>Límite seguro: |v| ≤ 2,5 m/s</span></div>
+  <canvas id="eGraph" width="800" height="500" aria-label="Gráfica posición contra tiempo del ascensor"></canvas>
+  <div class="p-sec">Configura x(t) = x₀ + v·t</div>
+  <div class="field"><label for="ex0">Posición inicial x₀</label><output id="oex0">0 m</output><input type="range" id="ex0" min="0" max="30" step="1" value="0"></div>
+  <div class="field"><label for="ev">Velocidad v (pendiente)</label><output id="oev">1,00 m/s</output><input type="range" id="ev" min="-5" max="5" step="0.25" value="1"></div>
+  <div class="field"><label for="et">Duración t</label><output id="oet">10,0 s</output><input type="range" id="et" min="1" max="30" step="0.5" value="10"></div>
+  <button class="btn amber" id="eStart">Iniciar descenso</button>
+</aside>
+
+<div id="backdrop" hidden></div>
+<section id="modal" class="panel" hidden aria-live="polite"></section>
+
+<div id="summary" hidden>
+  <div class="sum-card panel">
+    <div class="eyebrow">Reto 1 completado · Retroalimentación final</div>
+    <div class="sum-head"><div class="medal" id="sMedal">ORO</div><div style="display:flex;flex-direction:column;gap:6px"><h2 id="sTitle">Medalla de oro</h2><p class="lede" id="sMsg"></p></div></div>
+    <div class="tiles">
+      <div class="tile"><span>Tiempo</span><b id="sTime">0:00</b></div>
+      <div class="tile"><span>Intentos de descenso</span><b id="sAtt">1</b></div>
+      <div class="tile"><span>Errores</span><b id="sErr">0</b></div>
+    </div>
+    <div class="sum-grid">
+      <div><div class="graph-head"><h3 id="sGraphTitle">Gráficas obtenidas</h3><button class="btn ghost small" id="sAll" hidden>Ver todos los intentos</button></div><canvas id="sGraph" width="800" height="480"></canvas><p class="graph-cap" id="sCap" hidden></p></div>
+      <div><h3>Historial de variables</h3><div style="overflow-x:auto"><table><thead><tr><th>#</th><th>x₀</th><th>v</th><th>t</th><th>Resultado</th><th><span style="position:absolute;left:-9999px">Gráfica</span></th></tr></thead><tbody id="sRows"></tbody></table></div></div>
+    </div>
+    <div><h3>Conceptos trabajados</h3>
+      <div class="concepts"><span>La pendiente de x(t) es la velocidad</span><span>Bajar = x disminuye = pendiente negativa</span><span>Más inclinación = más rapidez</span><span>Curva horizontal = velocidad cero</span></div></div>
+    <div class="explain"><button class="btn ghost" id="sExBtn" aria-expanded="false" aria-controls="sEx">▸ ¿Qué acabas de experimentar?</button><div class="explain-body" id="sEx" hidden></div></div>
+    <div class="m-actions"><button class="btn ghost" id="sRetry">Repetir Reto 1</button><button class="btn ghost" id="sMenu">Menú principal</button><button class="btn" id="sNext">Iniciar Reto 2</button></div>
+  </div>
+</div>
+
+<aside id="drivePanel" class="panel" hidden>
+  <div class="row"><span class="eyebrow" id="dTag">Reto 2 · Avenida principal</span><span class="chip" id="dGear">N</span></div>
+  <h2 id="dTitle">Acelera por la avenida</h2>
+  <div class="task"><span class="tag">Objetivo</span><p id="dObj"></p></div>
+  <p class="status" id="dStatus"></p>
+  <div class="stats"><span>Tiempo <b id="dTime">0:00</b></span><span>Errores <b id="dErr">0</b></span><span>Recorrido <b id="dDist">0 m</b></span></div>
+  <div class="seg" role="group" aria-label="Gráfica del panel"><button id="dgV" aria-pressed="true">v(t) · Velocidad</button><button id="dgX" aria-pressed="false">x(t) · Posición</button></div>
+  <canvas id="dGraph" width="800" height="440" aria-label="Gráfica del vehículo" style="width:100%;height:auto;border-radius:10px"></canvas>
+  <div class="field" id="dAccField" hidden><label for="dAcc">Mando de aceleración a</label><output id="odAcc">1,0 m/s²</output><input type="range" id="dAcc" min="0.5" max="3" step="0.5" value="1"></div>
+  <div class="pedals"><button class="pedal" id="pedS">S · Frenar / reversa</button><button class="pedal go" id="pedW">W · Acelerar</button></div>
+</aside>
+<div id="speedo" hidden><b id="spKmh">0</b><span>KM/H</span><small id="spSub">v = 0,00 m/s · a = 0,00 m/s²</small></div>
+
+<div id="summary2" hidden>
+  <div class="sum-card panel">
+    <div class="eyebrow">Reto 2 completado · Resumen analítico</div>
+    <div class="sum-head"><div class="medal" id="s2Medal">ORO</div><div style="display:flex;flex-direction:column;gap:6px"><h2 id="s2Title">Medalla de oro</h2><p class="lede" id="s2Msg"></p></div></div>
+    <div class="tiles">
+      <div class="tile"><span>Tiempo</span><b id="s2Time">0:00</b></div>
+      <div class="tile"><span>Distancia recorrida</span><b id="s2Dist">0 m</b></div>
+      <div class="tile"><span>Errores</span><b id="s2Err">0</b></div>
+    </div>
+    <div class="sum3">
+      <div><h3>Recorrido espacial</h3><canvas id="s2Map" width="600" height="440"></canvas></div>
+      <div><h3>x(t) · Posición</h3><canvas id="s2X" width="600" height="440"></canvas></div>
+      <div><h3>v(t) · Velocidad</h3><canvas id="s2V" width="600" height="440"></canvas></div>
+    </div>
+    <div><h3>Resumen general de la experiencia</h3>
+      <div style="overflow-x:auto"><table><thead><tr><th>Reto</th><th>Medalla</th><th>Tiempo</th><th>Errores</th><th>Concepto principal</th></tr></thead><tbody id="s2Rows"></tbody></table></div></div>
+    <div><h3>Conceptos trabajados en el Reto 2</h3>
+      <div class="concepts"><span>v(t) horizontal = velocidad constante</span><span>Altura de v(t) = rapidez</span><span>Pendiente de v(t) = aceleración</span><span>Cruzar v = 0 = cambio de dirección</span><span>Frenado = desaceleración constante</span></div></div>
+    <div class="explain"><button class="btn ghost" id="s2ExBtn" aria-expanded="false" aria-controls="s2Ex">▸ ¿Qué acabas de experimentar?</button><div class="explain-body" id="s2Ex" hidden></div></div>
+    <div id="s2Copy"></div>
+    <div class="m-actions"><button class="btn" id="s2CopyBtn">Copiar resumen</button><button class="btn ghost" id="s2Retry">Reintentar Reto 2</button><button class="btn ghost" id="s2Menu">Menú principal</button></div>
+  </div>
+</div>
+<div id="fade"></div>
+<div id="toast" class="panel" hidden></div>
+<div id="tip" hidden></div>
+<div id="flash"></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* ---------- utilidades ---------- */
+const $ = s => document.querySelector(s);
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const fmt = (n, d=2) => { const r = Number(n.toFixed(d)); return (Object.is(r,-0) ? 0 : r).toFixed(d).replace('.', ','); };
+const fmtSigned = (n,d=2) => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n), d);
+const mmss = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let actx = null;
+function audio(){ try{ if(!actx) actx = new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended') actx.resume().catch(()=>{}); }catch(e){ actx=null; } return actx; }
+function tone(freq, dur=.15, type='sine', vol=.12, delay=0){
+  const a = actx; if(!a) return;
+  try{
+    const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=freq;
+    const t=a.currentTime+delay; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.01); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t+dur+.05);
+  }catch(e){}
+}
+const sfx = {
+  click(){ tone(880,.07,'triangle',.06); },
+  ok(){ tone(660,.18,'sine',.1); tone(990,.3,'sine',.1,.12); },
+  err(){ tone(140,.28,'square',.05); },
+  chime(){ tone(784,.5,'sine',.1); tone(1046,.8,'sine',.1,.28); },
+  alarm(){ for(let i=0;i<6;i++) tone(i%2?620:880,.17,'sawtooth',.04,i*.2); },
+  door(){ tone(220,.5,'sine',.04); },
+};
+
+/* ---------- gráficas en canvas ---------- */
+function niceStep(range, n){ const raw=range/n; const p=Math.pow(10,Math.floor(Math.log10(raw))); const f=raw/p; return (f<1.5?1:f<3?2:f<7?5:10)*p; }
+function tick(v){ const r=Math.round(v*100)/100; return String(Object.is(r,-0)?0:r).replace('.',',').replace('-','−'); }
+function rr(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+function drawGraph(cv, o){
+  const c=cv.getContext('2d'), W=cv.width, H=cv.height, s=o.scale||1;
+  c.clearRect(0,0,W,H);
+  c.fillStyle=o.bg||'rgba(6,14,22,.92)'; rr(c,0,0,W,H,16*s); c.fill();
+  c.strokeStyle='rgba(94,224,255,.45)'; c.lineWidth=1.5*s; rr(c,s,s,W-2*s,H-2*s,16*s); c.stroke();
+  const L=58*s, R=18*s, T=(o.title?56:20)*s, B=40*s, pw=W-L-R, ph=H-T-B;
+  const X=t=>L+(t-o.t0)/(o.t1-o.t0)*pw, Y=y=>T+ph-(y-o.y0)/(o.y1-o.y0)*ph;
+  const ln=(a,b,cc,d)=>{ c.beginPath(); c.moveTo(a,b); c.lineTo(cc,d); c.stroke(); };
+  if(o.title){ c.fillStyle='#e6eef6'; c.font=`600 ${18*s}px "Chakra Petch", sans-serif`; c.textAlign='left'; c.textBaseline='alphabetic'; c.fillText(o.title, L-30*s, 34*s); }
+  if(o.readout){ c.fillStyle='#5ee0ff'; c.font=`600 ${14*s}px "IBM Plex Mono", monospace`; c.textAlign='right'; c.textBaseline='alphabetic'; c.fillText(o.readout, W-R, 34*s); }
+  const ts=niceStep(o.t1-o.t0,6), ys=niceStep(o.y1-o.y0,5);
+  c.lineWidth=1*s; c.font=`${12*s}px "IBM Plex Mono", monospace`;
+  c.textAlign='center'; c.textBaseline='top';
+  for(let t=Math.ceil(o.t0/ts-1e-9)*ts; t<=o.t1+1e-9; t+=ts){ const x=X(t); c.strokeStyle='rgba(142,163,184,.14)'; ln(x,T,x,T+ph); c.fillStyle='#8ea3b8'; c.fillText(tick(t),x,T+ph+6*s); }
+  c.textAlign='right'; c.textBaseline='middle';
+  for(let y=Math.ceil(o.y0/ys-1e-9)*ys; y<=o.y1+1e-9; y+=ys){ const yy=Y(y); c.strokeStyle=Math.abs(y)<1e-9?'rgba(230,238,246,.5)':'rgba(142,163,184,.14)'; ln(L,yy,L+pw,yy); c.fillStyle='#8ea3b8'; c.fillText(tick(y),L-8*s,yy); }
+  c.strokeStyle='rgba(230,238,246,.55)'; c.lineWidth=1.5*s; ln(L,T,L,T+ph); ln(L,T+ph,L+pw,T+ph);
+  c.fillStyle='#e6eef6'; c.font=`600 ${12*s}px "IBM Plex Mono", monospace`;
+  c.textAlign='left'; c.textBaseline='top'; c.fillText(o.yLabel||'', L+8*s, T+6*s);
+  c.textAlign='right'; c.textBaseline='bottom'; c.fillText(o.tLabel||'', L+pw-6*s, T+ph-6*s);
+  (o.hlines||[]).forEach(h=>{ const yy=Y(h.y); c.strokeStyle=h.color; c.lineWidth=1.5*s; c.setLineDash([4*s,5*s]); ln(L,yy,L+pw,yy); c.setLineDash([]); c.fillStyle=h.color; c.font=`600 ${11.5*s}px "IBM Plex Mono", monospace`; c.textAlign='right'; c.textBaseline='bottom'; c.fillText(h.label, L+pw-6*s, yy-3*s); });
+  (o.vlines||[]).forEach(v=>{ const xx=X(v.t); c.strokeStyle=v.color; c.lineWidth=1.5*s; c.setLineDash([4*s,5*s]); ln(xx,T,xx,T+ph); c.setLineDash([]); c.fillStyle=v.color; c.font=`600 ${11.5*s}px "IBM Plex Mono", monospace`; c.textAlign=v.align||'left'; c.textBaseline='top'; c.fillText(v.label, xx+(v.align==='right'?-5:5)*s, T+(v.dy||6)*s); });
+  c.save(); c.beginPath(); c.rect(L,T,pw,ph); c.clip();
+  for(const sr of o.series){ if(!sr.pts||sr.pts.length<2) continue; c.setLineDash((sr.dash||[]).map(d=>d*s)); c.strokeStyle=sr.color; c.lineWidth=(sr.width||3)*s; c.lineJoin='round'; c.lineCap='round'; c.beginPath(); sr.pts.forEach((p,i)=>{ const x=X(p[0]), y=Y(p[1]); i?c.lineTo(x,y):c.moveTo(x,y); }); c.stroke(); }
+  c.setLineDash([]);
+  (o.dots||[]).forEach(d=>{ c.fillStyle=d.color; c.beginPath(); c.arc(X(d.t),Y(d.y),(d.r||5)*s,0,Math.PI*2); c.fill(); c.strokeStyle='#06101a'; c.lineWidth=2*s; c.stroke(); });
+  (o.arrows||[]).forEach(a=>{ const xx=X(a.t), ya=Y(a.y0), yb=Y(a.y1), dir=Math.sign(yb-ya)||1; c.strokeStyle=a.color; c.fillStyle=a.color; c.lineWidth=2.5*s; ln(xx,ya,xx,yb-dir*8*s); c.beginPath(); c.moveTo(xx,yb); c.lineTo(xx-7*s,yb-dir*12*s); c.lineTo(xx+7*s,yb-dir*12*s); c.closePath(); c.fill();
+    if(a.label){ c.font=`600 ${13*s}px "IBM Plex Mono", monospace`; c.textAlign='left'; c.textBaseline='middle'; const tw=c.measureText(a.label).width; c.fillStyle='rgba(6,14,22,.88)'; rr(c,xx+8*s,(ya+yb)/2-12*s,tw+14*s,24*s,5*s); c.fill(); c.fillStyle=a.color; c.fillText(a.label,xx+15*s,(ya+yb)/2); } });
+  c.restore();
+  if(o.legend){
+    c.font=`500 ${11.5*s}px "IBM Plex Sans", sans-serif`; c.textBaseline='middle'; c.textAlign='left';
+    const wMax=Math.max(...o.legend.map(l=>c.measureText(l.label).width));
+    const lx=L+pw-wMax-40*s; let ly=T+(o.legendTop||30)*s;
+    c.fillStyle='rgba(6,14,22,.8)'; rr(c,lx-8*s,ly-12*s,wMax+44*s,o.legend.length*20*s+6*s,6*s); c.fill();
+    o.legend.forEach(l=>{ c.strokeStyle=l.color; c.lineWidth=3*s; c.setLineDash((l.dash||[]).map(d=>d*s)); ln(lx,ly,lx+22*s,ly); c.setLineDash([]); c.fillStyle='#c9d6e2'; c.fillText(l.label,lx+30*s,ly); ly+=20*s; });
+  }
+}
+
+/* ---------- motor 3D ---------- */
+const canvas=$('#c');
+const renderer=new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.1;
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+const DARK=new THREE.Color('#0b1119'), SKY=new THREE.Color('#b7cde0');
+scene.background=DARK;
+const camera=new THREE.PerspectiveCamera(66,1,.05,200); camera.rotation.order='YXZ';
+function resize(){ renderer.setSize(innerWidth,innerHeight,false); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize',resize); resize();
+
+const M=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:.7,metalness:.05,...o});
+function box(w,h,d,mat,x,y,z,parent,cast=true){ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); m.castShadow=cast; m.receiveShadow=true; parent.add(m); return m; }
+function cyl(r,h,mat,x,y,z,parent,seg=20){ const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg),mat); m.position.set(x,y,z); m.castShadow=true; parent.add(m); return m; }
+function canvasTex(w,h,draw){ const cv=document.createElement('canvas'); cv.width=w; cv.height=h; const ctx=cv.getContext('2d'); if(draw) draw(ctx,w,h); const tex=new THREE.CanvasTexture(cv); tex.colorSpace=THREE.SRGBColorSpace; tex.anisotropy=4; return {cv,ctx,tex}; }
+const labels=[];
+function makeLabel(text,{scale=.42,border='#5ee0ff',color='#e6eef6',W=512}={}){
+  const T=canvasTex(W,128); const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:T.tex,transparent:true,depthTest:false,toneMapped:false}));
+  sp.scale.set(scale,scale*128/W,1); sp.renderOrder=10;
+  const L={sp,text:null,set(t){ if(t===L.text) return; L.text=t; const c=T.ctx; c.clearRect(0,0,W,128); c.font='600 54px "IBM Plex Mono", monospace'; const w=Math.min(W-12,c.measureText(t).width+48); c.fillStyle='rgba(8,16,26,.88)'; rr(c,W/2-w/2,18,w,92,20); c.fill(); c.strokeStyle=border; c.lineWidth=4; c.stroke(); c.fillStyle=color; c.textAlign='center'; c.textBaseline='middle'; c.fillText(t,W/2,66); T.tex.needsUpdate=true; }, redraw(){ const t=L.text; L.text=null; L.set(t); }};
+  L.set(text); labels.push(L); return L;
+}
+
+const hemi=new THREE.HemisphereLight('#dbe8ff','#2a3240',1.1); scene.add(hemi);
+
+/* ---------- laboratorio ---------- */
+const lab=new THREE.Group(); scene.add(lab);
+const RAIL_Z=-2.1, RAIL_Y=.93, C_MIN=-1.75, C_MAX=1.75, T_MAX=8;
+{
+  const sun=new THREE.DirectionalLight('#fff3e2',2.2); sun.position.set(3,7,4); sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024); Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:20}); sun.shadow.bias=-.0005;
+  lab.add(sun);
+  const fill=new THREE.PointLight('#9fd6ff',12,0,2); fill.position.set(0,3.2,-1.5); lab.add(fill);
+
+  const ft=canvasTex(512,512,(c,w,h)=>{ c.fillStyle='#38424e'; c.fillRect(0,0,w,h); c.strokeStyle='#2c353f'; c.lineWidth=5; for(let i=0;i<=4;i++){ c.beginPath(); c.moveTo(i*128,0); c.lineTo(i*128,h); c.stroke(); c.beginPath(); c.moveTo(0,i*128); c.lineTo(w,i*128); c.stroke(); } });
+  ft.tex.wrapS=ft.tex.wrapT=THREE.RepeatWrapping; ft.tex.repeat.set(4,2.5);
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(16,10),M('#ffffff',{map:ft.tex,roughness:.85})); floor.rotation.x=-Math.PI/2; floor.position.set(0,0,1); floor.receiveShadow=true; lab.add(floor);
+  const wall=M('#b9c5d1',{roughness:.9}), base=M('#2d3a48');
+  box(16,4,.2,wall,0,2,-4,lab,false); box(.2,4,10,wall,-8,2,1,lab,false); box(.2,4,10,wall,8,2,1,lab,false); box(16,4,.2,wall,0,2,6,lab,false);
+  box(16,.9,.22,base,0,.45,-3.98,lab,false); box(.22,.9,10,base,-7.98,.45,1,lab,false); box(.22,.9,10,base,7.98,.45,1,lab,false);
+  box(16,.2,10,M('#d9e1e8'),0,4.1,1,lab,false);
+  const lamp=new THREE.MeshBasicMaterial({color:'#f6fbff'});
+  [-4,0,4].forEach(x=>[-1.5,2.5].forEach(z=>box(1.8,.04,.5,lamp,x,3.98,z,lab,false)));
+  const win=new THREE.MeshBasicMaterial({color:'#8fc8ff'});
+  [-1.5,2.5].forEach(z=>{ box(.04,1.8,2.4,win,-7.88,2.2,z,lab,false); box(.06,1.9,.08,base,-7.86,2.2,z,lab,false); });
+  // estantería decorativa
+  const shelf=M('#5b6875'); box(2.2,2.2,.4,shelf,-5.5,1.1,-3.7,lab); [.6,1.2,1.8].forEach(y=>box(2.1,.03,.38,M('#9aa7b4'),-5.5,y,-3.65,lab));
+  [['#f2a33a',-6.2],['#5ee0ff',-5.8],['#ff5d6c',-5.2],['#5fe3a1',-4.9]].forEach(([c,x],i)=>box(.18,.3,.25,M(c),x,.77+(i%2)*.6,-3.65,lab));
+}
+function makeTable(w,d,x,z,parent,rotY=0){
+  const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=rotY; parent.add(g);
+  box(w,.06,d,M('#e9edf1',{roughness:.5}),0,.87,0,g);
+  const leg=M('#3a4654',{metalness:.4,roughness:.5});
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>box(.06,.84,.06,leg,a*(w/2-.08),.42,b*(d/2-.08),g));
+  box(w-.2,.05,.05,leg,0,.2,-(d/2-.08),g);
+  return g;
+}
+makeTable(4.4,1.2,0,-2,lab);
+// riel
+const railMat=M('#9aa7b4',{metalness:.7,roughness:.3});
+box(3.8,.03,.1,railMat,0,.915,RAIL_Z,lab);
+box(3.8,.012,.012,M('#c9d3dc',{metalness:.8,roughness:.2}),0,.935,RAIL_Z-.035,lab,false);
+box(3.8,.012,.012,M('#c9d3dc',{metalness:.8,roughness:.2}),0,.935,RAIL_Z+.035,lab,false);
+for(let i=0;i<=15;i++){ const x=-1.75+i*.25; box(.006,.004,i%2?.03:.05,M('#2b3540'),x,.932,RAIL_Z+.075,lab,false); }
+[-1.9,1.9].forEach(x=>box(.04,.08,.12,M('#3a4654'),x,.95,RAIL_Z,lab));
+// carrito
+const cart=new THREE.Group(); lab.add(cart);
+{
+  const body=M('#f2a33a',{roughness:.45}); box(.28,.08,.16,body,0,.06,0,cart); box(.16,.05,.12,M('#d48a24'),-.02,.125,0,cart);
+  box(.285,.012,.165,M('#1d2732'),0,.03,0,cart);
+  const wm=M('#1d2732'); [[-.09,-.085],[.09,-.085],[-.09,.085],[.09,.085]].forEach(([x,z])=>{ const w=cyl(.024,.018,wm,x,.025,z,cart,14); w.rotation.x=Math.PI/2; });
+  box(.01,.12,.01,M('#e6eef6'),.1,.16,0,cart); box(.06,.04,.004,M('#5ee0ff',{emissive:'#5ee0ff',emissiveIntensity:.6}),.13,.2,0,cart);
+}
+const cartLabel=makeLabel('x = 0,00 m'); cartLabel.sp.position.set(0,.36,0); cart.add(cartLabel.sp);
+// origen (ejes holográficos)
+const origin=new THREE.Group(); lab.add(origin);
+{
+  const mk=(c)=>new THREE.MeshBasicMaterial({color:c,toneMapped:false});
+  const ax=(len,mat,rot,pos)=>{ const s=new THREE.Mesh(new THREE.CylinderGeometry(.007,.007,len,10),mat); s.rotation.set(...rot); s.position.set(...pos); origin.add(s); const cone=new THREE.Mesh(new THREE.ConeGeometry(.02,.05,12),mat); cone.rotation.set(...rot); const dir=new THREE.Vector3(pos[0],pos[1],pos[2]).normalize(); cone.position.copy(dir.multiplyScalar(len+.025)); origin.add(cone); };
+  ax(.32,mk('#ff6b6b'),[0,0,-Math.PI/2],[.16,0,0]);
+  ax(.32,mk('#5fe3a1'),[0,0,0],[0,.16,0]);
+  ax(.22,mk('#6aa8ff'),[Math.PI/2,0,0],[0,0,.11]);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.07,.006,8,32),mk('#5ee0ff')); ring.rotation.x=Math.PI/2; origin.add(ring);
+  const hit=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.45,12),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false})); hit.position.y=.18; origin.add(hit);
+}
+const originLabel=makeLabel('x = 0',{scale:.4,border:'#ff6b6b'}); originLabel.sp.position.set(0,.5,0); origin.add(originLabel.sp);
+// marcador de posición inicial x₀ (Pantalla de Control)
+const x0Mark=new THREE.Group(); x0Mark.visible=false; lab.add(x0Mark);
+{ const am=new THREE.MeshBasicMaterial({color:'#ffb547',toneMapped:false}); const post=new THREE.Mesh(new THREE.BoxGeometry(.008,.06,.008),am); post.position.y=.03; x0Mark.add(post); const foot=new THREE.Mesh(new THREE.BoxGeometry(.012,.004,.36),am); foot.position.set(0,.003,-.02); x0Mark.add(foot); }
+const x0Label=makeLabel('x₀ = 0,00 m',{scale:.36,border:'#ffb547',color:'#ffd79a'}); x0Label.sp.position.set(0,.01,.33); x0Mark.add(x0Label.sp);
+// Regla numerada del riel: sus números se miden desde el origen (x = 0). Si mueves el origen, los números cambian; el riel no.
+const ruler=canvasTex(2048,128), RULER_L=3.6;
+{ const m=new THREE.Mesh(new THREE.PlaneGeometry(RULER_L,RULER_L*128/2048),new THREE.MeshBasicMaterial({map:ruler.tex,transparent:true,toneMapped:false}));
+  m.rotation.x=-Math.PI/2+.5; m.position.set(0,RAIL_Y+.035,RAIL_Z+.16); lab.add(m); ruler.lastO=null; }
+function drawRuler(){
+  const c=ruler.ctx, W=2048, H=128, px=xw=>(xw+RULER_L/2)/RULER_L*W; c.clearRect(0,0,W,H);
+  c.fillStyle='rgba(8,16,26,.9)'; rr(c,2,2,W-4,H-4,18); c.fill(); c.strokeStyle='rgba(230,238,246,.35)'; c.lineWidth=3; c.stroke();
+  for(let k=Math.ceil((-RULER_L/2-L.originX)*10); k<=Math.floor((RULER_L/2-L.originX)*10); k++){ const v=k/10, x=px(L.originX+v), major=k%5===0, zero=k===0;
+    c.strokeStyle= zero?'#ff6b6b':major?'rgba(230,238,246,.9)':'rgba(166,184,201,.55)'; c.lineWidth= zero?8:major?4:2; c.beginPath(); c.moveTo(x,4); c.lineTo(x, zero?60:major?44:24); c.stroke();
+    if(major && x>40 && x<W-40){ c.font= zero?'700 46px "IBM Plex Mono", monospace':'600 40px "IBM Plex Mono", monospace'; c.fillStyle= zero?'#ff8a8a':'#e6eef6'; c.textAlign='center'; c.textBaseline='alphabetic';
+      c.fillText(zero?'x = 0':tick(v),x,112); } }
+  ruler.tex.needsUpdate=true; ruler.lastO=L.originX;
+}
+// Paso 4: marcas FIJAS en el riel de dónde sale y dónde llega el movimiento guardado (no se mueven con el origen)
+const runMarks=new THREE.Group(); runMarks.visible=false; lab.add(runMarks);
+const RM_COL='#e6eef6';
+function rmPost(){ const g=new THREE.Group(); const m=new THREE.MeshBasicMaterial({color:RM_COL,toneMapped:false}); const p=new THREE.Mesh(new THREE.BoxGeometry(.01,.12,.01),m); p.position.y=.06; g.add(p); const f=new THREE.Mesh(new THREE.BoxGeometry(.03,.006,.03),m); g.add(f); runMarks.add(g); return g; }
+const rmStart=rmPost(), rmEnd=rmPost();
+const rmBand=new THREE.Mesh(new THREE.BoxGeometry(1,.004,.11),new THREE.MeshBasicMaterial({color:RM_COL,transparent:true,opacity:.22,toneMapped:false,depthWrite:false})); rmBand.position.y=.012; runMarks.add(rmBand);
+const rmStartL=makeLabel('Salida',{scale:.5,border:RM_COL,W:768}), rmEndL=makeLabel('Llegada',{scale:.5,border:RM_COL,W:768});
+rmStartL.sp.position.set(0,.01,.46); rmEndL.sp.position.set(0,.01,.46); rmStart.add(rmStartL.sp); rmEnd.add(rmEndL.sp);
+function updRunMarks(){
+  const r=L.lastRun, on=S.mode==='lab' && L.step===3 && !!r; runMarks.visible=on; if(!on) return;
+  const xs=r.x0World, xe=clamp(r.x0World+r.v*r.T,C_MIN,C_MAX);
+  rmStart.position.set(xs,RAIL_Y,RAIL_Z); rmEnd.position.set(xe,RAIL_Y,RAIL_Z);
+  rmBand.position.set((xs+xe)/2,RAIL_Y+.012,RAIL_Z); rmBand.scale.x=Math.max(.01,Math.abs(xe-xs));
+  rmStartL.set('Salida · x = '+fmt(xs-L.originX)+' m'); rmEndL.set('Llegada · x = '+fmt(xe-L.originX)+' m');
+  // si quedan muy juntas, separa las etiquetas en altura para que no se tapen
+  const close=Math.abs(xe-xs)<.7; rmEndL.sp.position.y= close?.1:.01;
+}
+// botón
+const btnGroup=new THREE.Group(); btnGroup.position.set(1.75,.9,-1.62); lab.add(btnGroup);
+box(.2,.05,.2,M('#2d3a48'),0,.025,0,btnGroup);
+const btnCap=cyl(.06,.04,M('#ff4d5e',{emissive:'#ff2238',emissiveIntensity:.5,roughness:.4}),0,.06,0,btnGroup,24);
+const btnLabel=makeLabel('MRU',{scale:.3,border:'#ff5d6c'}); btnLabel.sp.position.set(0,.2,0); btnGroup.add(btnLabel.sp);
+// anillos de interacción
+function ring(r){ const m=new THREE.Mesh(new THREE.RingGeometry(r*.78,r,40),new THREE.MeshBasicMaterial({color:'#5ee0ff',transparent:true,opacity:.6,side:THREE.DoubleSide,toneMapped:false,depthWrite:false})); m.rotation.x=-Math.PI/2; lab.add(m); return m; }
+const cartRing=ring(.2), originRing=ring(.14), btnRing=ring(.17);
+// pantalla holográfica
+const screen=canvasTex(1280,720);
+{
+  const frame=box(3.5,2,.06,M('#1d2732',{metalness:.5,roughness:.4}),0,2.35,-3.42,lab,false);
+  const pl=new THREE.Mesh(new THREE.PlaneGeometry(3.4,1.9),new THREE.MeshBasicMaterial({map:screen.tex,transparent:true,toneMapped:false})); pl.position.set(0,2.35,-3.38); lab.add(pl);
+  box(3.4,.02,.02,new THREE.MeshBasicMaterial({color:'#5ee0ff'}),0,1.39,-3.38,lab,false);
+  box(.08,.5,.08,M('#3a4654'),0,1.15,-3.42,lab);
+}
+// estaciones decorativas
+function sideScreen(title,sub,x,z,rotY){
+  const t=canvasTex(640,360,(c,w,h)=>{ c.fillStyle='rgba(6,14,22,.92)'; rr(c,0,0,w,h,24); c.fill(); c.strokeStyle='rgba(94,224,255,.5)'; c.lineWidth=3; rr(c,2,2,w-4,h-4,24); c.stroke(); c.fillStyle='#5ee0ff'; c.font='600 26px "IBM Plex Mono", monospace'; c.fillText(sub,40,80); c.fillStyle='#e6eef6'; c.font='600 48px "Chakra Petch", sans-serif'; c.fillText(title,40,150); c.fillStyle='#8ea3b8'; c.font='500 28px "IBM Plex Sans", sans-serif'; c.fillText('Próximamente en el prototipo',40,300); });
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(1.6,.9),new THREE.MeshBasicMaterial({map:t.tex,transparent:true,toneMapped:false})); p.position.set(x,2.1,z); p.rotation.y=rotY; lab.add(p); return t;
+}
+const sideTex=[];
+makeTable(2.4,1,-6.6,.6,lab,Math.PI/2);
+/* Estación 2 · Plano inclinado (interactiva y opcional). El péndulo se retiró: sus gráficas sinusoidales (MAS) exceden el objetivo de este punto. */
+const INC={angle:20, angCur:20, run:null, runs:{}, used:false, dirty:true, LEN:1.4, R:.06, d:0, keys:{}, screenT:0};
+const INC_COL={10:'#8ea3b8',20:'#5ee0ff',30:'#5fe3a1'};
+const incG=new THREE.Group(); incG.position.set(-6.6,.915,1.55); lab.add(incG);
+const incRamp=new THREE.Group(); incG.add(incRamp);
+box(.32,.03,1.6,M('#c9d3dc',{roughness:.5}),0,-.015,-.8,incRamp);
+[-.16,.16].forEach(x=>box(.02,.045,1.6,M('#3a4654'),x,.007,-.8,incRamp,false));
+box(.32,.07,.03,M('#3a4654'),0,.02,-.03,incRamp,false);
+const incBall=new THREE.Mesh(new THREE.SphereGeometry(INC.R,20,14),M('#5ee0ff',{roughness:.3})); incBall.castShadow=true; incRamp.add(incBall);
+{ const stripe=new THREE.Mesh(new THREE.TorusGeometry(INC.R*1.001,.006,6,24),M('#0b1119')); stripe.rotation.y=Math.PI/2; incBall.add(stripe); }
+const incPost=box(.05,1,.05,M('#3a4654',{metalness:.4}),-6.6,1,1.55,lab);
+function incPose(){ const a=INC.angCur*Math.PI/180; incRamp.rotation.x=a; const h=1.5*Math.sin(a); incPost.scale.y=Math.max(.01,h); incPost.position.set(-6.6,.9+h/2,1.55-1.5*Math.cos(a)); incBall.position.set(0,INC.R,-(1.5-INC.d)); incBall.rotation.x=INC.d/INC.R; }
+const incBtns={}, interPending=[];
+function incButton(z,text,color,def){ const g=new THREE.Group(); g.position.set(-6.25,.9,z); lab.add(g); box(.16,.04,.16,M('#2d3a48'),0,.02,0,g); const cap=cyl(.05,.03,M(color,{emissive:color,emissiveIntensity:.25,roughness:.4}),0,.055,0,g,22); const lb=makeLabel(text,{scale:.26,border:color}); lb.sp.position.set(0,.16,0); g.add(lb.sp); interPending.push([g,def]); return {g,cap}; }
+[[10,-.45],[20,-.2],[30,.05]].forEach(([a,z])=>{ incBtns[a]=incButton(z,a+'°','#5ee0ff',{ label:()=>`Inclinación ${a}° · clic para elegir`, enabled:()=>!INC.run, onDown(){ audio(); sfx.click(); INC.angle=a; INC.d=0; INC.dirty=true; }, onDrag(){}, onUp(){} }); });
+const incGo=incButton(.38,'Soltar','#ff5d6c',{ label:()=>`Soltar la bola · rampa a ${INC.angle}°`, enabled:()=>!INC.run&&Math.abs(INC.angCur-INC.angle)<.5, onDown(){ audio(); sfx.click(); INC.used=true; INC.d=0; INC.run={t:0}; INC.runs[INC.angle]=[[0,0,0]]; INC.last=INC.angle; INC.dirty=true; }, onDrag(){}, onUp(){} });
+const incScreen=canvasTex(1024,800);
+{ const p=new THREE.Mesh(new THREE.PlaneGeometry(1.6,1.25),new THREE.MeshBasicMaterial({map:incScreen.tex,transparent:true,toneMapped:false})); p.position.set(-7.84,2.15,.6); p.rotation.y=Math.PI/2; lab.add(p); }
+const incSub=[document.createElement('canvas'),document.createElement('canvas')]; incSub.forEach(c=>{ c.width=1024; c.height=330; });
+function drawIncScreen(){
+  const c=incScreen.ctx, W=1024, H=800; c.clearRect(0,0,W,H); c.fillStyle='rgba(6,14,22,.94)'; rr(c,0,0,W,H,26); c.fill(); c.strokeStyle='rgba(94,224,255,.5)'; c.lineWidth=3; rr(c,2,2,W-4,H-4,26); c.stroke();
+  c.fillStyle='#5ee0ff'; c.font='600 26px "IBM Plex Mono", monospace'; c.textAlign='left'; c.textBaseline='middle'; c.fillText('ESTACIÓN 2 · PLANO INCLINADO',36,42);
+  c.fillStyle='#e6eef6'; c.font='600 30px "IBM Plex Mono", monospace'; c.textAlign='right'; c.fillText(`θ = ${INC.angle}°   v = ${fmt(INC.run?INC.vNow||0:0)} m/s`,W-36,42);
+  const angs=Object.keys(INC.runs).map(Number).sort((a,b)=>a-b);
+  const mk=(k)=>angs.map(a=>({pts:INC.runs[a].map(p=>[p[0],p[k]]),color:INC_COL[a],width:a===INC.last?5:3}));
+  const legend=angs.map(a=>({label:`Rampa a ${a}°`,color:INC_COL[a]}));
+  drawGraph(incSub[0],{t0:0,t1:2,y0:0,y1:1.6,scale:1.25,title:'x(t) · distancia recorrida en la rampa',yLabel:'x (m)',tLabel:'t (s)',series:mk(1),legend:legend.length?legend:null,legendTop:4});
+  drawGraph(incSub[1],{t0:0,t1:2,y0:0,y1:3.5,scale:1.25,title:'v(t) · velocidad',yLabel:'v (m/s)',tLabel:'t (s)',series:mk(2),legend:legend.length?legend:null,legendTop:4});
+  c.drawImage(incSub[0],20,76); c.drawImage(incSub[1],20,412);
+  c.fillStyle= angs.length ? '#ffb547' : '#c9d6e2'; c.font='600 27px "IBM Plex Sans", sans-serif'; c.textAlign='center';
+  c.fillText(angs.length>1 ? 'Más inclinación → v(t) más empinada: mayor aceleración' : angs.length ? 'Prueba otra inclinación y compara la pendiente de v(t)' : 'Elige 10°, 20° o 30° y presiona Soltar', W/2, 768);
+  incScreen.tex.needsUpdate=true;
+}
+function updateInc(dt){
+  const k=1-Math.exp(-dt*6); const prev=INC.angCur; INC.angCur+= (INC.angle-INC.angCur)*k; if(Math.abs(INC.angle-INC.angCur)<.05) INC.angCur=INC.angle;
+  if(INC.run){ const r=INC.run; r.t+=dt; const a=9.8*Math.sin(INC.angle*Math.PI/180)*5/7; let t=r.t, d=.5*a*t*t; if(d>=INC.LEN){ t=Math.sqrt(2*INC.LEN/a); d=INC.LEN; }
+    INC.d=d; INC.vNow=a*t; const tr=INC.runs[INC.angle], lp=tr[tr.length-1]; if(t-lp[0]>=1/40||d>=INC.LEN) tr.push([t,d,a*t]);
+    if(d>=INC.LEN){ INC.run=null; INC.vNow=0; sfx.click(); } INC.dirty=true; }
+  for(const a in incBtns){ const on=+a===INC.angle; incBtns[a].cap.material.emissiveIntensity=on?1.1:.15; incBtns[a].cap.position.y=on?.045:.055; }
+  incPose();
+  INC.screenT+=dt; if(INC.dirty&&INC.screenT>=1/20){ drawIncScreen(); INC.dirty=false; INC.screenT=0; }
+}
+incPose();
+let sideMeshesBuilt=false;
+function buildSideScreens(){ if(sideMeshesBuilt) return; sideMeshesBuilt=true; sideTex.forEach(a=>sideScreen(...a)); }
+
+/* ---------- interacción ---------- */
+const inters=[], interMeshes=[];
+function addInter(obj,def){ def.obj=obj; inters.push(def); obj.traverse(m=>{ if(m.isMesh){ m.userData.inter=def; interMeshes.push(m); } }); return def; }
+const raycaster=new THREE.Raycaster(), ndc=new THREE.Vector2();
+const railPlane=new THREE.Plane(new THREE.Vector3(0,0,1),-RAIL_Z);
+const tmpV=new THREE.Vector3();
+function setNdc(e){ ndc.set(e.clientX/innerWidth*2-1, -(e.clientY/innerHeight)*2+1); raycaster.setFromCamera(ndc,camera); }
+function railX(){ return raycaster.ray.intersectPlane(railPlane,tmpV) ? tmpV.x : null; }
+function pick(){ const h=raycaster.intersectObjects(interMeshes,false)[0]; return h ? h.object.userData.inter : null; }
+
+/* ---------- estado tutorial ---------- */
+const L={ step:0, cartX:-1.1, originX:-1.6, dragTarget:null, dragDist:0, motion:null, trace:[], recT:0, rec:false, recStopAt:null, preview:null, ghost:null, lastRun:null, lastTrace:null, ok:[false,false,false,false], vs:0, prevX:-1.1, btnT:0, originAtStep:null, dirty:true, finished:false, handTrace:null, lastHand:null, cartGoal:null, screenT:0, yFix:null };
+addInter(cart,{ label:()=> L.step===0 ? 'Carrito · arrástralo por el riel' : L.step===1 ? 'Ahora el carrito se mueve solo: usa el botón rojo' : 'En este paso el carrito sigue la gráfica',
+  enabled:()=> L.step===0 && !L.motion,
+  onDown(){ const x=railX(); if(x!=null) L.dragTarget=clamp(x,C_MIN,C_MAX); },
+  onDrag(){ const x=railX(); if(x!=null) L.dragTarget=clamp(x,C_MIN,C_MAX); },
+  onUp(){ L.dragTarget=null; } });
+addInter(btnGroup,{ label:()=> L.step===1 ? 'Botón · mueve el carrito con velocidad constante' : 'Botón de MRU · se usa en el paso 2',
+  enabled:()=> L.step===1 && !L.motion,
+  onDown(){ L.btnT=.18; sfx.click(); const v= L.cartX>.6 ? -.4 : .4; const T=Math.min(T_MAX-.5,(v>0?C_MAX-L.cartX:L.cartX-C_MIN)/Math.abs(v)); startLabRun(L.cartX,v,T); },
+  onDrag(){}, onUp(){} });
+addInter(origin,{ label:()=> L.step===3 ? 'Origen x = 0 · arrástralo por el riel' : 'Origen del sistema de referencia · se mueve en el paso 4',
+  enabled:()=> L.step===3 && !L.motion,
+  onDown(){}, onDrag(){ const x=railX(); if(x!=null){ L.originX=clamp(x,C_MIN,C_MAX); L.dirty=true; syncStep4Sliders(); updPInfo(); updateGuideStatus(); } }, onUp(){ sfx.click(); } });
+interPending.forEach(([g,d])=>addInter(g,d));
+
+function startLabRun(x0World,v,T){
+  L.motion={x0World,v,T,t:0}; L.cartGoal=null; L.cartX=x0World; L.prevX=x0World; L.trace=[]; L.recT=0; L.rec=true; L.recStopAt=null; L.lastRun={x0World,v,T}; L.dirty=true;
+  if(L.step===2) L.lastTrace=null; // si se avanza antes de terminar, la referencia sale de este movimiento y no de uno anterior
+}
+function onLabRunEnd(){
+  L.recStopAt=L.recT+.5;
+  if(L.step===1){ L.ok[1]=true; sfx.ok(); }
+  if(L.step===2){ L.ok[2]=true; L.lastTrace=null; sfx.ok(); }
+  if(L.step===3 && Math.abs(L.originX-L.originAtStep)>.15 && !L.ok[3]){ L.qPending=true; setTimeout(()=>{ if(S.mode==='lab'&&L.step===3&&!L.ok[3]) askOriginQ(); },700); }
+  renderGuide();
+}
+
+const STEPS=[
+  { title:'Mueve el carrito', body:'<b>Arrastra</b> el carrito naranja por el riel. Te sigue exactamente como muevas el cursor: rápido, lento o parado. Mira cómo la pantalla dibuja su posición en cada instante.', concept:'Cada punto de la gráfica es una pareja <b>(t, x)</b>. Si cambias la rapidez, la gráfica se <b>curva</b>; si te detienes, queda <b>horizontal</b>.' },
+  { title:'Presiona el botón', body:'<b>Presiona</b> el botón rojo a la derecha del riel. El carrito <b>deja de seguir al cursor</b> y avanza solo, con velocidad constante de 0,40 m/s.', concept:'Movimiento rectilíneo uniforme: x(t) es una <b>recta</b>. Su inclinación (pendiente) es la <b>velocidad</b>. Compárala con la línea gris que dejó tu mano.' },
+  { title:'Controla la gráfica', body:'Ahora no mueves el carrito: cambias la gráfica. Ajusta x₀ y v en la pantalla de control y presiona Reproducir. El carrito hará el movimiento que describe la gráfica.', concept:'<strong>Cambias el movimiento:</strong> con x₀ el carrito sale de otro lugar del riel; la regla numerada no se mueve. En <b>x(t) = x₀ + v·t</b>, x₀ es donde la recta corta el eje vertical y v es su pendiente. Prueba también una v negativa.' },
+  { title:'Mueve el origen', body:'<b>Arrastra</b> los ejes holográficos (x = 0) a otro punto del riel. Luego presiona <b>Reproducir el mismo movimiento</b>: el carrito repetirá exactamente lo mismo.', concept:'<strong>No cambias el movimiento, cambias desde dónde mides.</strong> Las marcas blancas de salida y llegada se quedan en el mismo sitio del riel; los números de la regla sí cambian. La línea punteada gris es la gráfica anterior: compara su <b>altura</b> y su <b>inclinación</b> con la nueva.' },
+];
+const guide=$('#guide');
+function renderGuide(){
+  const s=STEPS[L.step];
+  // Jerarquía: paso → título → TU TAREA (acción) → concepto → progreso → botón. "Ocultar" deja visibles título, progreso y botones.
+  guide.classList.toggle('min',!!L.guideMin);
+  guide.innerHTML=`<div class="g-head"><span class="eyebrow">Tutorial · Paso ${L.step+1} de 4</span><button class="g-min" id="gMin" aria-expanded="${!L.guideMin}">${L.guideMin?'Ver instrucciones':'Ocultar'}</button></div>
+  <div class="dots">${STEPS.map((_,i)=>`<i class="${L.ok[i]?'done':i===L.step?'on':''}"></i>`).join('')}</div>
+  <h2>${s.title}</h2>
+  <div class="task"><span class="tag">Tu tarea</span><p>${s.body}</p></div>
+  <div class="concept"><span class="tag amber">Concepto clave</span><div>${s.concept}</div></div>
+  <p class="status" id="gStatus" aria-live="polite"></p>
+  <div class="row"><button class="btn ghost" id="gPrev" ${L.step===0?'disabled':''}>Anterior</button><button class="btn" id="gNext" ${L.ok[L.step]?'':'disabled'}>${L.step===3?'Finalizar tutorial':'Siguiente'}</button></div>
+  <div class="g-foot"><button class="link" id="gSkip">Ir al Reto 1</button></div>`;
+  $('#gMin').onclick=()=>{ sfx.click(); L.guideMin=!L.guideMin; renderGuide(); };
+  $('#gSkip').onclick=()=>{ sfx.click(); enterElev(); };
+  $('#gPrev').onclick=()=>{ sfx.click(); setStep(L.step-1); };
+  $('#gNext').onclick=()=>{ sfx.click(); if(L.step===3) finishTutorial(); else setStep(L.step+1); };
+  lastStatus=''; updateGuideStatus();
+}
+let lastStatus='';
+function updateGuideStatus(){
+  const el=$('#gStatus'); if(!el) return; let t='', ok=L.ok[L.step];
+  if(L.step===0) t= ok ? 'Listo. Donde fuiste rápido la gráfica es más inclinada, donde fuiste lento es más plana y donde te detuviste queda horizontal.' : `Recorrido con el carrito: ${fmt(Math.min(L.dragDist,.8),1)} de 0,8 m`;
+  if(L.step===1) t= ok ? 'Listo. Compara: tu mano dejó una línea que se dobla (v variable); el botón, una recta con la misma inclinación de principio a fin (v constante).' : (L.motion ? 'Moviéndose a velocidad constante…' : 'Esperando que presiones el botón rojo.');
+  if(L.step===2) t= ok ? 'Listo. El carrito siguió tu gráfica. Puedes probar otros valores antes de continuar.' : (L.motion ? 'Reproduciendo tu gráfica…' : 'Ajusta x₀ y v, y presiona Reproducir.');
+  if(L.step===3){ const d=L.originX-L.originAtStep; const lr=L.lastRun;
+    if(ok) t=`La recta ${d>0?'bajó':'subió'} ${fmt(Math.abs(d))} m porque moviste el origen ${fmt(Math.abs(d))} m hacia ${d>0?'+x':'−x'}. Cambió la ALTURA, no la PENDIENTE: v = ${fmt(lr.v)} m/s. La velocidad no depende de dónde pongas el origen.`;
+    else t= L.qPending ? 'Responde la pregunta para terminar el paso.' : Math.abs(d)>.15 ? `Origen desplazado ${fmt(Math.abs(d))} m. Ahora presiona Reproducir el mismo movimiento.` : 'Arrastra los ejes holográficos a otro punto del riel.'; }
+  const key=t+ok; if(key===lastStatus) return; lastStatus=key;
+  el.textContent=t; el.className='status'+(ok?' ok':'');
+  const n=$('#gNext'); if(n){ n.disabled=!ok; n.classList.toggle('ready',ok); }
+  const dots=guide.querySelectorAll('.dots i'); dots.forEach((d,i)=>d.className=L.ok[i]?'done':i===L.step?'on':'');
+}
+const moved=tr=>{ if(!tr||tr.length<3) return false; const xs=tr.map(p=>p[1]); return Math.max(...xs)-Math.min(...xs)>.05; };
+function setStep(i){
+  if(L.step===0 && i===1) L.handTrace = moved(L.trace) ? L.trace.slice() : (L.lastHand ? L.lastHand.slice() : null);
+  if(i===0) L.handTrace=null;
+  L.cartGoal=null; L.yFix=null; L.guideMin=false; L.qPending=false;
+  L.step=i; L.motion=null; L.dragTarget=null; L.trace=[]; L.recT=0; L.preview=null; L.ghost=null; L.rec=(i===0); L.recStopAt=null; L.dirty=true;
+  $('#params').hidden = i<2;
+  $('#pSliders').hidden = i<2; $('#pInfo').hidden = i!==3; // en el paso 4 x₀ y v siguen editables junto al origen
+  $('#pPlay').textContent = i===3 ? 'Reproducir el mismo movimiento' : 'Reproducir';
+  if(i===2){ syncParamRanges(); updatePreview(); }
+  if(i===3){ if(!L.lastRun){ L.lastRun={x0World:-1.1,v:.3,T:6}; }
+    L.originAtStep=L.originX; L.ghost=L.lastTrace ? L.lastTrace.slice() : null; if(!L.ghost) setRefFromRun(); else fixYRange();
+    syncStep4Sliders(); updPInfo(); }
+  renderGuide();
+}
+// Pregunta de cierre del paso 4: ¿cambió el movimiento o la forma de medirlo?
+function askOriginQ(){
+  const d=L.originX-L.originAtStep, v=L.lastRun.v;
+  showModal({center:true,tone:'info',eyebrow:'Pregunta · Paso 4',title:'¿Qué cambió al mover el origen?',
+    html:`<p>Moviste el origen <span class="mono">${fmt(Math.abs(d))} m</span> y repetiste el movimiento. Compara las dos gráficas y recuerda las marcas blancas de <b>salida</b> y <b>llegada</b> del riel.</p><canvas id="oqG" width="900" height="380" style="width:100%;height:auto;border-radius:8px"></canvas>`,
+    onShow:()=>{ const cv=$('#oqG'); if(!cv) return; const [y0,y1]=labYRange();
+      drawGraph(cv,{t0:0,t1:T_MAX,y0,y1,scale:1.6,yLabel:'x (m)',tLabel:'t (s)',series:[{pts:L.ghost||[],color:'rgba(170,186,204,.9)',dash:[10,9],width:3},{pts:L.trace,color:'#5ee0ff',width:4}],
+        hlines:[{y:0,label:'Origen · x = 0',color:'rgba(255,107,107,.95)'}],legend:[{label:'Antes de mover el origen',color:'rgba(170,186,204,.9)',dash:[6,5]},{label:'Con el nuevo origen',color:'#5ee0ff'}],legendTop:20}); },
+    question:'¿Qué cambió?',
+    options:[{label:'El movimiento del carrito: ahora sale de otro lugar del riel',why:'Mira las marcas blancas: el carrito salió y llegó exactamente al mismo punto del riel. Lo que cambió fueron los números con los que lo medimos.'},
+      {label:'La forma de medirlo: los valores de x cambian, pero el carrito hizo lo mismo y v no cambió',correct:true},
+      {label:'La velocidad, porque la recta se movió',why:`La recta se desplazó hacia ${d>0?'abajo':'arriba'}, pero su inclinación es la misma: v = ${fmt(v)} m/s.`}],
+    right:`Exacto. Mover el origen cambia la <b>altura</b> de la gráfica (los valores de x), no la <b>pendiente</b> (v = ${fmt(v)} m/s). A diferencia del paso 3, aquí el carrito no cambió de lugar: cambió el punto desde donde medimos.`,
+    afterRight:[{label:'Continuar',onClick:()=>{ L.qPending=false; L.ok[3]=true; sfx.ok(); renderGuide(); }}]});
+}
+// Paso 4: la referencia gris es el movimiento guardado medido desde el origen inicial del paso
+function fixYRange(){ const ws=L.ghost.map(p=>p[1]+L.originAtStep); const lo=Math.min(0,Math.min(...ws)-C_MAX), hi=Math.max(.5,Math.max(...ws)-C_MIN); L.yFix=[lo-.3,hi+.3]; }
+function setRefFromRun(){ const r=L.lastRun; L.ghost=[[0,r.x0World-L.originAtStep],[r.T,r.x0World+r.v*r.T-L.originAtStep]]; fixYRange(); }
+// El slider x₀ muestra la salida medida desde el origen ACTUAL: mover el origen cambia el número, no el lugar
+function syncStep4Sliders(){ const r=L.lastRun; if(!r) return; syncParamRanges(); px0.value=r.x0World-L.originX; pv.value=r.v; $('#opx0').textContent=fmt(r.x0World-L.originX)+' m'; $('#opv').textContent=fmt(r.v)+' m/s'; }
+function updPInfo(){ const r=L.lastRun; if(!r) return; const html=`Movimiento guardado: sale de <b class="mono">x = ${fmt(r.x0World-L.originX)} m</b> con <b class="mono">v = ${fmt(r.v)} m/s</b>. Mover el <b>origen</b> solo cambia los números; mover los <b>sliders</b> cambia el movimiento (las marcas blancas se mueven).`; const el=$('#pInfo'); if(el.innerHTML!==html) el.innerHTML=html; }
+function finishTutorial(){
+  L.finished=true;
+  showModal({ center:true, tone:'good', eyebrow:'Tutorial completado', title:'Ya sabes leer x(t)',
+    html:'<p>La <b>altura</b> de la gráfica te dice dónde está el objeto y la <b>pendiente</b> te dice su velocidad. Ahora vas a usar esto para controlar un ascensor real.</p>',
+    actions:[{label:'Ir al Reto 1',onClick:enterElev},{label:'Repetir tutorial',ghost:true,onClick:()=>{ L.ok=[false,false,false,false]; L.dragDist=0; L.originX=-1.6; L.lastTrace=null; L.lastRun=null; setStep(0); }}] });
+}
+// sliders tutorial
+const px0=$('#px0'), pv=$('#pv');
+function syncParamRanges(){ const lo=Math.ceil((C_MIN-L.originX)*20)/20, hi=Math.floor((C_MAX-L.originX)*20)/20; px0.min=lo; px0.max=hi; px0.value=clamp(+px0.value,lo,hi); }
+function updatePreview(){
+  if(L.step===3){ // paso 4: los sliders editan el movimiento guardado
+    if(L.motion){ syncStep4Sliders(); return; }
+    const x0=+px0.value, v=+pv.value, sw=clamp(L.originX+x0,C_MIN,C_MAX); let T=6; if(v>0) T=Math.min(6,(C_MAX-sw)/v); if(v<0) T=Math.min(6,(sw-C_MIN)/-v); T=Math.max(T,.5);
+    L.lastRun={x0World:sw,v,T}; $('#opx0').textContent=fmt(sw-L.originX)+' m'; $('#opv').textContent=fmt(v)+' m/s';
+    setRefFromRun(); updPInfo(); L.cartGoal=sw; L.dirty=true; return; }
+  const x0=+px0.value, v=+pv.value; $('#opx0').textContent=fmt(x0)+' m'; $('#opv').textContent=fmt(v)+' m/s';
+  const sw=L.originX+x0; let T=6; if(v>0) T=Math.min(6,(C_MAX-sw)/v); if(v<0) T=Math.min(6,(sw-C_MIN)/-v); T=Math.max(T,.5);
+  L.preview=[[0,x0],[T,x0+v*T]]; L.previewT=T; L.dirty=true;
+  if(L.step===2 && !L.motion) L.cartGoal=sw;
+}
+px0.addEventListener('input',updatePreview); pv.addEventListener('input',updatePreview);
+$('#pPlay').onclick=()=>{ audio(); sfx.click(); if(L.motion) return;
+  if(L.step===2){ updatePreview(); startLabRun(L.originX+(+px0.value),+pv.value,L.previewT); }
+  else if(L.step===3){ const r=L.lastRun; startLabRun(r.x0World,r.v,r.T); }
+};
+
+function labYRange(){
+  if(L.step===3 && L.yFix) return L.yFix; // eje fijo: mover el origen no reescala la gráfica
+  let lo=Math.min(0,C_MIN-L.originX), hi=Math.max(.5,C_MAX-L.originX);
+  if(L.ghost) L.ghost.forEach(p=>{ lo=Math.min(lo,p[1]); hi=Math.max(hi,p[1]); });
+  return [lo-.3,hi+.3];
+}
+function drawLabScreen(){
+  const [y0,y1]=labYRange(); const series=[], legend=[], arrows=[], hlines=[];
+  if(L.step===1 && L.handTrace){ series.push({pts:L.handTrace,color:'rgba(170,186,204,.85)',dash:[10,9],width:3}); legend.push({label:'Con tu mano · v variable',color:'rgba(170,186,204,.85)',dash:[6,5]}); }
+  if(L.ghost){ series.push({pts:L.ghost,color:'rgba(170,186,204,.85)',dash:[10,9],width:3}); legend.push({label:'Antes de mover el origen',color:'rgba(170,186,204,.85)',dash:[6,5]}); }
+  if(L.step===3 && L.ghost){ const d=L.originX-L.originAtStep;
+    if(Math.abs(d)>.05){ const nw=L.ghost.map(p=>[p[0],p[1]-d]); series.push({pts:nw,color:'rgba(255,181,71,.95)',dash:[6,8],width:3}); legend.push({label:'Con el nuevo origen',color:'#ffb547',dash:[5,5]});
+      const mid=L.ghost[Math.floor(L.ghost.length*.3)]; arrows.push({t:mid[0],y0:mid[1],y1:mid[1]-d,color:'#ffb547',label:`misma pendiente · desplazada ${fmtSigned(-d)} m`}); }
+    hlines.push({y:0,label:'Origen · x = 0',color:'rgba(255,107,107,.95)'}); }
+  if(L.preview && L.step===2){ series.push({pts:L.preview,color:'rgba(255,181,71,.9)',dash:[6,8],width:3}); legend.push({label:'Tu gráfica',color:'#ffb547',dash:[5,5]}); }
+  series.push({pts:L.trace,color:'#5ee0ff',width:5}); legend.push({label:L.step===1&&L.handTrace?'Botón · v constante':'Movimiento real',color:'#5ee0ff'});
+  const lp=L.trace[L.trace.length-1];
+  drawGraph(screen.cv,{t0:0,t1:T_MAX,y0,y1,scale:2,title:'x(t) · Posición vs. tiempo',yLabel:'x (m)',tLabel:'t (s)',series,legend,legendTop:24,arrows,hlines,
+    dots: lp?[{t:lp[0],y:lp[1],color:'#5ee0ff'}]:[],
+    readout:`x = ${fmt(L.cartX-L.originX)} m   v = ${fmt(Math.abs(L.vs)<.02?0:L.vs)} m/s   t = ${fmt(L.recT,1)} s`});
+  screen.tex.needsUpdate=true;
+}
+
+function updateLab(dt){
+  // movimiento del carrito
+  if(L.motion){ const m=L.motion; m.t+=dt; const t=Math.min(m.t,m.T); L.cartX=clamp(m.x0World+m.v*t,C_MIN,C_MAX); if(m.t>=m.T){ L.motion=null; onLabRunEnd(); } }
+  else if(L.dragTarget!=null){ const d=L.dragTarget-L.cartX; L.cartX=L.dragTarget; L.dragDist+=Math.abs(d); if(L.step===0&&!L.ok[0]&&L.dragDist>=.8){ L.ok[0]=true; sfx.ok(); } }
+  else if(L.cartGoal!=null && !L.rec){ L.cartX+=(L.cartGoal-L.cartX)*(1-Math.exp(-dt*14)); if(Math.abs(L.cartGoal-L.cartX)<5e-4) L.cartX=L.cartGoal; }
+  const vInst=(L.cartX-L.prevX)/Math.max(dt,1e-3); L.prevX=L.cartX; L.vs+= (vInst-L.vs)*Math.min(1,dt*10);
+  // registro
+  if(L.rec){ L.recT+=dt;
+    if(L.step===0 && L.recT>T_MAX){ if(moved(L.trace)) L.lastHand=L.trace.slice(); L.trace=[]; L.recT=0; }
+    if(L.recStopAt!=null && L.recT>=L.recStopAt){ L.rec=false; if(L.step===2) L.lastTrace=L.trace.slice(); }
+    else if(L.recT<=T_MAX){ const lp=L.trace[L.trace.length-1]; if(!lp||L.recT-lp[0]>=1/30) L.trace.push([L.recT,L.cartX-L.originX]); }
+    else if(L.step!==0){ L.rec=false; if(L.step===2) L.lastTrace=L.trace.slice(); }
+    L.dirty=true; }
+  if(L.motion) L.dirty=true;
+  cart.position.set(L.cartX,RAIL_Y,RAIL_Z); origin.position.set(L.originX,RAIL_Y,RAIL_Z);
+  cartLabel.set('x = '+fmt(L.cartX-L.originX)+' m');
+  L.btnT=Math.max(0,L.btnT-dt); btnCap.position.y = L.btnT>0 ? .045 : .06;
+  // anillos
+  const pulse=.35+.3*Math.sin(clock*4);
+  const vis=(r,def,obj,y)=>{ r.visible=def.enabled(); r.material.opacity=pulse; r.position.set(obj.position.x,y,obj.position.z); };
+  vis(cartRing,inters[0],cart,RAIL_Y+.005); vis(btnRing,inters[1],btnGroup,.957); vis(originRing,inters[2],origin,RAIL_Y+.004);
+  // marcador x₀ (paso 3: la escena refleja el slider en vivo)
+  if(ruler.lastO!==L.originX) drawRuler(); updRunMarks();
+  x0Mark.visible = L.step===2 && S.mode==='lab'; if(x0Mark.visible){ const xw=L.originX+(+px0.value); x0Mark.position.set(xw,RAIL_Y,RAIL_Z+.09); x0Label.set('x₀ = '+fmt(+px0.value)+' m'); }
+  updateInc(dt);
+  // pantalla limitada a ~30 Hz: subir la textura de 1280×720 en cada frame provocaba tirones
+  L.screenT+=dt; if(L.dirty && L.screenT>=1/30){ drawLabScreen(); L.dirty=false; L.screenT=0; }
+  updateGuideStatus();
+  updateGrab(dt);
+  if(S.mode==='lab') walkStep(dt);
+  updateSignage(dt);
+}
+/* ---------- caminar (velocidad amortiguada, sin temblor) ---------- */
+const walk={vx:0,vz:0}, OBST=[];
+function walkStep(dt){
+  let mx=0,mz=0; const k=keys;
+  if(!ptr.active && !quizOpen()){ if(k.KeyW||k.ArrowUp) mz-=1; if(k.KeyS||k.ArrowDown) mz+=1; if(k.KeyA||k.ArrowLeft) mx-=1; if(k.KeyD||k.ArrowRight) mx+=1; }
+  const n=Math.hypot(mx,mz)||1, cy=Math.cos(V.yaw), sy=Math.sin(V.yaw), SP=2.2;
+  const tx=(mx*cy+mz*sy)/n*SP, tz=(-mx*sy+mz*cy)/n*SP, kk=1-Math.exp(-dt*(mx||mz?10:14));
+  walk.vx+=(tx-walk.vx)*kk; walk.vz+=(tz-walk.vz)*kk;
+  if(Math.abs(walk.vx)<1e-3&&Math.abs(walk.vz)<1e-3){ walk.vx=walk.vz=0; return; }
+  const p=camera.position; let nx=clamp(p.x+walk.vx*dt,-5.4,5.4), nz=clamp(p.z+walk.vz*dt,-.9,5.4);
+  for(const b of OBST){ if(nx>b[0]&&nx<b[1]&&nz>b[2]&&nz<b[3]){ if(p.x>b[0]&&p.x<b[1]){ nz=p.z; walk.vz=0; } else { nx=p.x; walk.vx=0; } } }
+  if(nx===-5.4||nx===5.4) walk.vx=0; if(nz===-.9||nz===5.4) walk.vz=0;
+  p.x=nx; p.z=nz;
+}
+
+/* ---------- señalización: flecha flotante, indicador de borde y sonido de proximidad ---------- */
+const beacon=new THREE.Group(); beacon.visible=false; scene.add(beacon);
+{ const front=new THREE.MeshBasicMaterial({color:'#5ee0ff',toneMapped:false,depthTest:false,transparent:true});
+  const back=new THREE.MeshBasicMaterial({color:'#05131c',toneMapped:false,depthTest:false,transparent:true,opacity:.9});
+  const cone=new THREE.ConeGeometry(.42,.9,20); cone.rotateX(Math.PI); cone.translate(0,.45,0);
+  const shaft=new THREE.CylinderGeometry(.14,.14,.75,14); shaft.translate(0,1.25,0);
+  [[cone,back,1.16,40],[shaft,back,1.2,40],[cone,front,1,41],[shaft,front,1,41]].forEach(([g,m,s,o])=>{ const me=new THREE.Mesh(g,m); me.scale.setScalar(s); me.renderOrder=o; beacon.add(me); }); }
+const SIG={pingT:0,on:true};
+try{ SIG.on=localStorage.getItem('nexora.guiaSonora')!=='0'; }catch(e){}
+const sndBtn=$('#sndBtn');
+function syncSnd(){ sndBtn.setAttribute('aria-pressed',String(SIG.on)); sndBtn.textContent=(SIG.on?'🔊':'🔇')+' Guía sonora'; }
+sndBtn.onclick=()=>{ SIG.on=!SIG.on; try{ localStorage.setItem('nexora.guiaSonora',SIG.on?'1':'0'); }catch(e){} syncSnd(); audio(); sfx.click(); };
+syncSnd();
+function activeTarget(){
+  if(S.mode!=='lab' || GR.held || ptr.active || !$('#modal').hidden) return null;
+  if(L.step===0 && !L.ok[0]) return {obj:cart,y:.5,name:'Carrito'};
+  if(L.step===1 && !L.ok[1] && !L.motion) return {obj:btnGroup,y:.34,name:'Botón rojo'};
+  if(L.step===3 && L.originAtStep!=null && Math.abs(L.originX-L.originAtStep)<=.15 && !L.motion) return {obj:origin,y:.64,name:'Origen x = 0'};
+  if(L.finished && L.ok.every(Boolean) && !INC.used && !INC.run) return {obj:incGo.g,y:.3,name:'Plano inclinado'};
+  return null;
+}
+const edgeEl=$('#edgeArrow'), edgeRot=edgeEl.querySelector('.ea-rot'), edgeLbl=edgeEl.querySelector('.ea-lbl'), tmpW=new THREE.Vector3();
+function updateSignage(dt){
+  const tg=activeTarget();
+  if(!tg){ beacon.visible=false; edgeEl.hidden=true; SIG.pingT=0; return; }
+  const wp=tg.obj.getWorldPosition(tmpW); wp.y+=tg.y;
+  const dist=camera.position.distanceTo(wp), s=clamp(dist*.07,.045,.5), bob=reduceMotion?0:(Math.sin(clock*3.2)+1)*.18;
+  beacon.visible=true; beacon.scale.setScalar(s); beacon.position.set(wp.x,wp.y+bob*s,wp.z); beacon.rotation.y+=dt*1.4;
+  // indicador en el borde cuando el objetivo queda fuera de la vista
+  const v=wp.clone().project(camera); let x=v.x, y=v.y; const behind=v.z>1; if(behind){ x=-x; y=-y; if(Math.abs(x)<1e-3&&Math.abs(y)<1e-3) y=-1; }
+  const panels=[$('#guide'),$('#params')].filter(el=>!el.hidden).map(el=>el.getBoundingClientRect());
+  const inView=!behind && Math.abs(x)<.94 && Math.abs(y)<.92, tx=(x+1)/2*innerWidth, ty=(1-y)/2*innerHeight;
+  const cover=inView ? panels.find(r=>tx>r.left&&tx<r.right&&ty>r.top&&ty<r.bottom) : null; // en pantalla pero tapado por un panel
+  if(inView && !cover){ edgeEl.hidden=true; }
+  else { let px,py,ang;
+    if(cover){ px= cover.left<innerWidth/2 ? cover.right+40 : cover.left-40; py=clamp(ty,90,innerHeight-90); ang=Math.atan2(ty-py,tx-px); }
+    else { const m=Math.max(Math.abs(x),Math.abs(y)); px=(x/m*.9+1)/2*innerWidth; py=(1-y/m*.8)/2*innerHeight; ang=Math.atan2(-y,x);
+      panels.forEach(r=>{ if(px>r.left-30&&px<r.right+30&&py>r.top-30&&py<r.bottom+40) px= r.left<innerWidth/2 ? r.right+40 : r.left-40; }); }
+    edgeEl.style.transform=`translate(${px}px,${py}px)`; edgeRot.style.transform=`rotate(${ang}rad)`; if(edgeLbl.textContent!==tg.name) edgeLbl.textContent=tg.name; edgeEl.hidden=false; }
+  // sonido de proximidad: solo cerca del objetivo y si la guía sonora está activa
+  if(SIG.on && actx && dist<2.5){ SIG.pingT-=dt; if(SIG.pingT<=0){ tone(1320,.09,'sine',.035); tone(1760,.07,'sine',.02,.06); SIG.pingT=.35+dist/2.5*1.1; } } else SIG.pingT=0;
+}
+
+/* ---------- objetos agarrables + HUD 3D sobre el brazo ---------- */
+scene.add(camera);
+const GR={items:[],held:null,shown:null,rec:null,mode:'x',win:0,winTarget:0,closeAt:null,click:null,charging:false,charge:0,dirtyWin:false,winT:0};
+const TRAY={x:4.6,z:-.6,y:.785};
+{ const g=new THREE.Group(); g.position.set(TRAY.x,0,TRAY.z); lab.add(g); const metal=M('#9aa7b4',{metalness:.6,roughness:.35}), dark=M('#3a4654',{metalness:.4,roughness:.5});
+  box(.9,.03,.5,metal,0,.77,0,g); box(.9,.03,.5,metal,0,.3,0,g);
+  [[-.43,-.23],[.43,-.23],[-.43,.23],[.43,.23]].forEach(([x,z])=>{ box(.03,.78,.03,dark,x,.4,z,g); cyl(.03,.03,dark,x,.02,z,g,10); });
+  [-.24,.24].forEach(z=>box(.9,.04,.015,metal,0,.8,z,g,false));
+  const lb=makeLabel('Para lanzar',{scale:.42}); lb.sp.position.set(0,1.1,0); g.add(lb.sp);
+  OBST.push([TRAY.x-.75,TRAY.x+.75,TRAY.z-.55,TRAY.z+.55]); }
+const SURF=[{x0:-2.2,x1:2.2,z0:-2.6,z1:-1.4,y:.9,back:true},{x0:-7.1,x1:-6.1,z0:-.6,z1:1.8,y:.9,back:true},{x0:TRAY.x-.45,x1:TRAY.x+.45,z0:TRAY.z-.25,z1:TRAY.z+.25,y:TRAY.y}];
+function mkItem(name,mesh,r,rest,fric,roll,home){ mesh.castShadow=true; lab.add(mesh); const it={name,mesh,r,rest,fric,roll,home:new THREE.Vector3(...home),vel:new THREE.Vector3(),state:'rest',restT:0,on:null};
+  mesh.position.copy(it.home); GR.items.push(it);
+  addInter(mesh,{ label:()=> GR.held?'Ya tienes un objeto en la mano':`${name} · clic para agarrar`, enabled:()=>!GR.held&&S.mode==='lab', onDown(){ grab(it); }, onDrag(){}, onUp(){} }); return it; }
+mkItem('Pelota de espuma',new THREE.Mesh(new THREE.SphereGeometry(.055,20,14),M('#ff8a5c',{roughness:.85})),.055,.6,.9,true,[TRAY.x-.28,TRAY.y+.055,TRAY.z]);
+mkItem('Bloque de madera',new THREE.Mesh(new THREE.BoxGeometry(.12,.07,.08),M('#b98a5a',{roughness:.85})),.035,.2,3.5,false,[TRAY.x,TRAY.y+.035,TRAY.z]);
+{ const m=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.09,20),M('#c9d3dc',{metalness:.8,roughness:.25})); const hook=new THREE.Mesh(new THREE.TorusGeometry(.015,.004,6,14),M('#c9d3dc',{metalness:.8,roughness:.25})); hook.position.y=.06; m.add(hook);
+  mkItem('Masa calibrada',m,.045,.12,4.5,false,[TRAY.x+.28,TRAY.y+.045,TRAY.z]); }
+// brazo (guante de laboratorio) anclado a la cámara
+const arm=new THREE.Group(); arm.visible=false; camera.add(arm);
+const HOLD=new THREE.Vector3(.29,-.225,-.62);
+{ const mk=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:.7,depthTest:false,...o});
+  const add=(geo,mat,pos,q)=>{ const me=new THREE.Mesh(geo,mat); me.position.copy(pos); if(q) me.quaternion.copy(q); me.renderOrder=50; arm.add(me); return me; };
+  const a=new THREE.Vector3(.47,-.47,-.2), b=new THREE.Vector3(.3,-.29,-.57), d=b.clone().sub(a), len=d.length();
+  const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,-1),d.clone().normalize());
+  add(new THREE.BoxGeometry(.085,.085,len),mk('#e9edf1'),a.clone().add(b).multiplyScalar(.5),q);
+  add(new THREE.BoxGeometry(.09,.09,.035),mk('#5ee0ff',{emissive:'#5ee0ff',emissiveIntensity:.5}),b.clone().addScaledVector(d,-.06/len),q);
+  add(new THREE.BoxGeometry(.1,.035,.11),mk('#6aa8ff'),new THREE.Vector3(.29,-.27,-.61),q);
+  add(new THREE.BoxGeometry(.03,.03,.06),mk('#6aa8ff'),new THREE.Vector3(.235,-.255,-.6),q); }
+// ventana 3D con una sola gráfica y selector x(t) | v(t)
+const win=canvasTex(1024,640);
+const winMat=new THREE.MeshBasicMaterial({map:win.tex,transparent:true,toneMapped:false,depthTest:false,opacity:0});
+const winMesh=new THREE.Mesh(new THREE.PlaneGeometry(.5,.3125),winMat); winMesh.renderOrder=60; winMesh.position.set(.3,-.05,-.75); winMesh.rotation.y=-.12; winMesh.visible=false; camera.add(winMesh);
+const SEG={x0:600,x1:1004,y0:12,y1:84};
+function drawWin(){
+  const it=GR.shown; if(!it) return; const r=GR.rec, k=GR.mode==='x'?1:2;
+  const pts=r?r.pts.map(p=>[p[0],p[k]]):[];
+  const t1=Math.max(3,r?Math.ceil(r.t):3), vals=pts.map(p=>p[1]);
+  const y0= k===1 ? Math.min(-.2,...vals)*1.15 : Math.min(-.5,...vals)*1.15, y1=Math.max(1,...vals)*1.15;
+  const lp=pts[pts.length-1];
+  drawGraph(win.cv,{t0:0,t1,y0,y1,scale:2,title:it.name,yLabel:k===1?'x (m)':'v (m/s)',tLabel:'t (s)',series:[{pts,color:'#5ee0ff',width:4}],dots:lp?[{t:lp[0],y:lp[1],color:'#5ee0ff'}]:[]});
+  const c=win.ctx, mid=(SEG.x0+SEG.x1)/2;
+  c.fillStyle='rgba(6,14,22,.95)'; rr(c,SEG.x0,SEG.y0,SEG.x1-SEG.x0,SEG.y1-SEG.y0,14); c.fill(); c.strokeStyle='rgba(94,224,255,.6)'; c.lineWidth=3; c.stroke();
+  [['x','x(t)',SEG.x0],['v','v(t)',mid]].forEach(([m,txt,x])=>{ const on=GR.mode===m; if(on){ c.fillStyle='#5ee0ff'; rr(c,x+6,SEG.y0+6,mid-SEG.x0-12,SEG.y1-SEG.y0-12,10); c.fill(); }
+    c.fillStyle=on?'#05131c':'#e6eef6'; c.font='700 38px "IBM Plex Mono", monospace'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(txt,x+(mid-SEG.x0)/2,(SEG.y0+SEG.y1)/2+1); });
+  if(!r){ c.fillStyle='rgba(6,14,22,.82)'; rr(c,150,250,760,190,16); c.fill();
+    c.fillStyle='#e6eef6'; c.font='600 38px "IBM Plex Sans", sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText('Clic para lanzar',530,300);
+    c.fillStyle='#c9d6e2'; c.font='500 32px "IBM Plex Sans", sans-serif'; c.fillText('Mantén Espacio para más fuerza · Q para soltar',530,350);
+    if(GR.charging){ c.fillStyle='rgba(142,163,184,.3)'; rr(c,280,388,500,26,13); c.fill(); c.fillStyle='#ffb547'; rr(c,280,388,Math.max(26,500*GR.charge),26,13); c.fill(); }
+    else { c.fillStyle='#8ea3b8'; c.font='500 28px "IBM Plex Sans", sans-serif'; c.fillText('La gráfica se dibuja al soltarlo',530,402); } }
+  win.tex.needsUpdate=true;
+}
+function setHint(html){ const h=$('#hint'); if(h.innerHTML!==html) h.innerHTML=html; }
+const HINT_LAB='<kbd>W A S D</kbd> moverte · <kbd>Arrastrar</kbd> mirar · <kbd>Clic</kbd> interactuar';
+const HINT_HOLD='<kbd>Clic</kbd> lanzar · <kbd>Espacio</kbd> mantener: más fuerza · <kbd>Q</kbd> soltar · <kbd>T</kbd> x(t) / v(t)';
+function grab(it){
+  if(GR.held) return; audio(); sfx.click();
+  if(GR.rec && GR.rec.item!==it) GR.rec=null;
+  if(document.activeElement && document.activeElement!==document.body) document.activeElement.blur();
+  GR.held=it; GR.shown=it; GR.rec=null; GR.closeAt=null; GR.winTarget=1; GR.dirtyWin=true; GR.charge=0; GR.charging=false;
+  it.state='held'; it.vel.set(0,0,0); it.on=null; arm.add(it.mesh); it.mesh.position.copy(HOLD); it.mesh.rotation.set(0,0,0);
+  it.mesh.traverse(m=>{ if(m.material){ m.material.depthTest=false; m.renderOrder=52; } });
+  arm.visible=true; $('#tip').hidden=true; setHint(HINT_HOLD);
+}
+function release(power){
+  const it=GR.held; if(!it) return; GR.held=null; GR.charging=false;
+  lab.attach(it.mesh); it.mesh.traverse(m=>{ if(m.material){ m.material.depthTest=true; m.renderOrder=0; } });
+  const dir=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+  it.vel.copy(dir).multiplyScalar(power); if(power>0) it.vel.y+=.9;
+  const dh=new THREE.Vector3(dir.x,0,dir.z); if(dh.lengthSq()<1e-6) dh.set(0,0,-1); dh.normalize();
+  it.state='fly'; it.restT=0; arm.visible=false; setHint(HINT_LAB);
+  GR.rec={item:it,t:0,o:it.mesh.position.clone(),dir:dh,pts:[[0,0,it.vel.x*dh.x+it.vel.z*dh.z]],done:false};
+  GR.dirtyWin=true; if(power>0) tone(520,.12,'triangle',.05);
+}
+function respawn(it){ it.state='rest'; it.vel.set(0,0,0); it.on=2; it.restT=0; lab.attach(it.mesh); it.mesh.position.copy(it.home); it.mesh.rotation.set(0,0,0); it.mesh.traverse(m=>{ if(m.material){ m.material.depthTest=true; m.renderOrder=0; } }); }
+function resetGrab(){ if(GR.held){ const it=GR.held; GR.held=null; respawn(it); } GR.items.forEach(it=>{ if(it.state==='fly') respawn(it); }); GR.rec=null; GR.shown=null; GR.win=0; GR.winTarget=0; winMesh.visible=false; winMat.opacity=0; arm.visible=false; GR.charging=false; }
+function winHit(){ if(!winMesh.visible||GR.win<.3) return false; const h=raycaster.intersectObject(winMesh,false)[0]; if(!h||!h.uv) return false;
+  const cx=h.uv.x*1024, cy=(1-h.uv.y)*640; if(cx>=SEG.x0&&cx<=SEG.x1&&cy>=SEG.y0&&cy<=SEG.y1){ const m=cx<(SEG.x0+SEG.x1)/2?'x':'v'; if(m!==GR.mode){ GR.mode=m; GR.dirtyWin=true; sfx.click(); } } return true; }
+function stepItem(it,dt){
+  const p=it.mesh.position, prevY=p.y; it.vel.y-=9.8*dt; p.addScaledVector(it.vel,dt);
+  if(p.x<-7.85+it.r){ p.x=-7.85+it.r; it.vel.x*=-.4; } if(p.x>7.85-it.r){ p.x=7.85-it.r; it.vel.x*=-.4; }
+  if(p.z<-3.85+it.r){ p.z=-3.85+it.r; it.vel.z*=-.4; } if(p.z>5.85-it.r){ p.z=5.85-it.r; it.vel.z*=-.4; }
+  if(p.y>4-it.r){ p.y=4-it.r; it.vel.y*=-.3; }
+  let fy=0, on=null; SURF.forEach((s,i)=>{ if(p.x>s.x0&&p.x<s.x1&&p.z>s.z0&&p.z<s.z1&&prevY-it.r>=s.y-.02&&s.y>fy){ fy=s.y; on=i; } });
+  let ground=false;
+  if(p.y-it.r<=fy){ p.y=fy+it.r; ground=true; if(it.vel.y<0){ it.vel.y=-it.vel.y*it.rest; if(it.vel.y<.45) it.vel.y=0; else tone(240,.05,'sine',.025); } }
+  if(ground && it.vel.y===0){ const sp=Math.hypot(it.vel.x,it.vel.z), ns=Math.max(0,sp-it.fric*dt); if(sp>0){ it.vel.x*=ns/sp; it.vel.z*=ns/sp; }
+    if(it.roll){ it.mesh.rotation.x+=it.vel.z*dt/it.r; it.mesh.rotation.z-=it.vel.x*dt/it.r; }
+    if(ns<.02){ it.vel.set(0,0,0); it.state='rest'; it.on=on; it.restT=0; } }
+  else { it.mesh.rotation.x+=dt*6; it.mesh.rotation.z+=dt*3; }
+  if(p.y<-1) respawn(it);
+}
+function updateGrab(dt){
+  for(const it of GR.items){
+    if(it.state==='fly') stepItem(it,dt);
+    else if(it.state==='rest' && it.on!=null && SURF[it.on].back){ it.restT+=dt; if(it.restT>1.5) respawn(it); } // no estorbar el riel ni la rampa
+  }
+  if(GR.charging) { GR.charge=Math.min(1,GR.charge+dt/1.1); GR.dirtyWin=true; }
+  const r=GR.rec;
+  if(r && !r.done){ const it=r.item; r.t+=dt; const p=it.mesh.position; const x=(p.x-r.o.x)*r.dir.x+(p.z-r.o.z)*r.dir.z, v=it.vel.x*r.dir.x+it.vel.z*r.dir.z;
+    const lp=r.pts[r.pts.length-1]; if(r.t-lp[0]>=1/30) r.pts.push([r.t,x,v]);
+    if(it.state!=='fly'){ if(!r.restAt) r.restAt=r.t; if(r.t-r.restAt>.4){ r.pts.push([r.t,x,0]); r.done=true; GR.closeAt=clock+4; } }
+    if(r.t>9){ r.done=true; GR.closeAt=clock+4; } GR.dirtyWin=true; }
+  if(GR.closeAt!=null && clock>=GR.closeAt && !GR.held){ GR.winTarget=0; GR.closeAt=null; }
+  GR.win+=(GR.winTarget-GR.win)*(1-Math.exp(-dt*(GR.winTarget?10:4))); winMat.opacity=GR.win; winMesh.visible=GR.win>.02 && S.mode==='lab';
+  if(!winMesh.visible && GR.winTarget===0) GR.shown=GR.held||null;
+  GR.winT+=dt; if(GR.dirtyWin && winMesh.visible && GR.winT>=1/20){ drawWin(); GR.dirtyWin=false; GR.winT=0; }
+}
+addEventListener('keydown',e=>{ if(S.mode!=='lab'||e.target.tagName==='INPUT'||quizOpen()) return;
+  if(e.code==='Space' && GR.held){ e.preventDefault(); if(!e.repeat&&!GR.charging){ GR.charging=true; GR.charge=0; } }
+  if(e.code==='KeyQ' && GR.held && !e.repeat){ release(0); }
+  if(e.code==='KeyT' && !e.repeat && GR.shown && GR.win>.1){ GR.mode=GR.mode==='x'?'v':'x'; GR.dirtyWin=true; sfx.click(); } });
+addEventListener('keyup',e=>{ if(e.code==='Space' && GR.charging && GR.held){ e.preventDefault(); release(2+6*GR.charge); } });
+
+/* ---------- ascensor ---------- */
+const E={ built:false, x:27, door:1, doorTarget:1, run:null, reset:null, trace:[], attempts:[], quizErr:0, state:'off', verified:false, t0:0, tEnd:null, shake:0, dirty:true, token:0, limitShown:false };
+const FLOOR_H=3, V_MAX=2.5, TOL=.75;
+const elev=new THREE.Group(); elev.visible=false; scene.add(elev);
+function floorOf(x){ return clamp(Math.round(x/FLOOR_H)+1,1,10); }
+function floorText(x){ const f=x/FLOOR_H+1; if(Math.abs(f-Math.round(f))<.12) return `el piso ${Math.round(f)}`; if(f<1) return 'por debajo del piso 1'; return `entre los pisos ${Math.floor(f)} y ${Math.floor(f)+1}`; }
+function buildElevator(){
+  if(E.built) return; E.built=true;
+  const g=elev, concrete=M('#59626d',{roughness:.95}), dark=M('#262c33',{roughness:.95});
+  box(.1,34,2.9,dark,-1.38,15,.05,g,false); box(.1,34,2.9,dark,1.38,15,.05,g,false); box(2.9,34,.1,dark,0,15,1.45,g,false);
+  const hues=['#3f6e8c','#6b5a8e','#4f7f6a','#8c6a3f','#8c4f5a','#3f7f86','#6f7f3f','#5a5f8c','#8c5f3f','#3f8c6f'];
+  for(let i=1;i<=10;i++){
+    const b=(i-1)*FLOOR_H;
+    box(2.4,3,.12,concrete,-1.85,b+1.5,-1.32,g,false); box(2.4,3,.12,concrete,1.85,b+1.5,-1.32,g,false); box(1.3,.75,.12,concrete,0,b+2.625,-1.32,g,false);
+    box(2.75,.05,.03,new THREE.MeshBasicMaterial({color:'#ffb547'}),0,b+.025,-1.25,g,false);
+    box(1.3,.04,.03,new THREE.MeshBasicMaterial({color:'#2a3038'}),0,b+2.25,-1.25,g,false);
+    const sg=canvasTex(256,256,(c)=>{ c.fillStyle='#0e1318'; c.fillRect(0,0,256,256); c.strokeStyle='#ffb547'; c.lineWidth=10; c.strokeRect(5,5,246,246); c.fillStyle='#ffb547'; c.font='600 34px "IBM Plex Mono", monospace'; c.textAlign='center'; c.fillText('PISO',128,62); c.fillStyle='#f4f7fa'; c.font='700 150px "Chakra Petch", sans-serif'; c.textBaseline='middle'; c.fillText(String(i),128,160); });
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(.5,.5),new THREE.MeshBasicMaterial({map:sg.tex,toneMapped:false})); sign.position.set(-.98,b+1.6,-1.25); g.add(sign);
+    const sign2=sign.clone(); sign2.position.x=.98; g.add(sign2);
+    const wm=M(hues[i-1],{roughness:.9,emissive:hues[i-1],emissiveIntensity:.12});
+    box(6,.1,4.6,M('#3a434d',{roughness:.8}),0,b-.05,-3.65,g,false);
+    box(6,.1,4.6,M('#d5dce3'),0,b+2.95,-3.65,g,false);
+    box(6,2.9,.1,wm,0,b+1.45,-5.9,g,false); box(.1,2.9,4.6,wm,-3,b+1.45,-3.65,g,false); box(.1,2.9,4.6,wm,3,b+1.45,-3.65,g,false);
+    box(1.8,.03,.3,new THREE.MeshBasicMaterial({color:'#fff6e2'}),0,b+2.88,-3.4,g,false);
+    const nt=canvasTex(512,512,(c)=>{ c.fillStyle='rgba(255,255,255,.85)'; c.font='700 360px "Chakra Petch", sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(String(i),256,280); });
+    const num=new THREE.Mesh(new THREE.PlaneGeometry(1.3,1.3),new THREE.MeshBasicMaterial({map:nt.tex,transparent:true})); num.position.set(0,b+1.55,-5.84); g.add(num);
+    if(i===10||i===1){ const pl=new THREE.PointLight('#fff1d6',10,0,2); pl.position.set(0,b+2.4,-3.4); g.add(pl); }
+  }
+  // cabina
+  const cab=new THREE.Group(); g.add(cab); E.cab=cab;
+  const steel=M('#9aa5b1',{metalness:.7,roughness:.35}), pan=M('#b9c3cd',{metalness:.45,roughness:.45});
+  box(2.5,.08,2.5,M('#2b3138'),0,-.04,0,cab,false); box(2.5,.06,2.5,M('#d8dee5'),0,2.63,0,cab,false);
+  box(1.4,.02,1.4,new THREE.MeshBasicMaterial({color:'#f4f8ff'}),0,2.59,0,cab,false);
+  box(.05,2.6,2.5,pan,-1.25,1.3,0,cab,false); box(.05,2.6,2.5,pan,1.25,1.3,0,cab,false); box(2.5,2.6,.05,pan,0,1.3,1.25,cab,false);
+  box(.65,2.6,.06,steel,-.93,1.3,-1.22,cab,false); box(.65,2.6,.06,steel,.93,1.3,-1.22,cab,false); box(1.2,.4,.06,steel,0,2.4,-1.22,cab,false);
+  box(2.3,.04,.06,steel,0,.95,1.18,cab,false);
+  box(.03,.6,.25,M('#1d2732'),1.22,1.3,-.75,cab,false);
+  for(let k=0;k<5;k++) box(.012,.05,.05,new THREE.MeshBasicMaterial({color:k===0?'#ffb547':'#5ee0ff'}),1.2,1.12+k*.09,-.75,cab,false);
+  const glass=new THREE.MeshStandardMaterial({color:'#a9dcff',transparent:true,opacity:.18,metalness:.1,roughness:.05,depthWrite:false});
+  const mkDoor=()=>{ const d=new THREE.Group(); const gl=new THREE.Mesh(new THREE.BoxGeometry(.62,2.2,.02),glass); d.add(gl); box(.62,.04,.03,steel,0,1.08,0,d,false); box(.62,.04,.03,steel,0,-1.08,0,d,false); box(.03,2.2,.03,steel,.3,0,0,d,false); box(.03,2.2,.03,steel,-.3,0,0,d,false); d.position.set(0,1.1,-1.17); cab.add(d); return d; };
+  E.doorL=mkDoor(); E.doorR=mkDoor();
+  const cl=new THREE.PointLight('#fff2dc',2.5,0,2); cl.position.set(0,2.3,0); cab.add(cl);
+}
+const eIn={x0:$('#ex0'),v:$('#ev'),t:$('#et')};
+function eVals(){ return {x0:+eIn.x0.value, v:+eIn.v.value, t:+eIn.t.value}; }
+function syncElevOutputs(){ const {x0,v,t}=eVals(); $('#oex0').textContent=fmt(x0,0)+' m'; $('#oev').textContent=fmt(v)+' m/s'; $('#oet').textContent=fmt(t,1)+' s'; E.dirty=true; }
+Object.values(eIn).forEach(i=>i.addEventListener('input',syncElevOutputs));
+function setElevInputs(on){ Object.values(eIn).forEach(i=>i.disabled=!on); $('#eStart').disabled=!on; }
+function drawElevGraph(){
+  const {x0,v,t}=eVals(); const series=[{pts:[[0,x0],[t,x0+v*t]],color:'rgba(255,181,71,.95)',dash:[7,7],width:2.5}];
+  if(E.trace.length>1) series.push({pts:E.trace,color:'#5ee0ff',width:3.5});
+  const lp=E.trace[E.trace.length-1];
+  drawGraph($('#eGraph'),{t0:0,t1:30,y0:-6,y1:33,scale:2,yLabel:'x (m)',tLabel:'t (s)',series,
+    hlines:[{y:27,label:'Piso 10 · x = 27 m',color:'rgba(230,238,246,.55)'},{y:0,label:'Piso 1 · destino',color:'#5fe3a1'}],
+    legend:[{label:'Tu gráfica',color:'#ffb547',dash:[5,5]},{label:'Recorrido real',color:'#5ee0ff'}], legendTop:70,
+    dots: lp?[{t:lp[0],y:lp[1],color:'#5ee0ff'}]:[] });
+  E.dirty=false;
+}
+function startElevRun(kind,f,T,onEnd,opts={}){
+  E.run={kind,f,T,tau:0,speed:opts.speed||Math.max(1,T/8),onEnd,shakeUntil:opts.shakeUntil||0}; E.trace=[[0,27]]; E.state='running'; setElevInputs(false);
+  const sp=E.run.speed; $('#eSpeed').hidden=sp<=1.01; $('#eSpeed').textContent=`Reproducción ×${fmt(sp,1)}`;
+}
+function onStart(){
+  audio(); sfx.click(); hideModal(); if(E.state!=='config') return;
+  const {x0,v,t}=eVals(); const xf=x0+v*t;
+  const at={x0,v,t,xf,result:'',cls:'bad'}; E.attempts.push(at); E.curAttempt=at; $('#eAtt').textContent=E.attempts.length;
+  if(Math.abs(x0-27)>.01){ at.result='x₀ no coincide'; sfx.err();
+    return showModal({tone:'warn',eyebrow:'Retroalimentación',title:'La gráfica no empieza donde está el ascensor',html:`<p>Tu gráfica empieza en <span class="mono">x₀ = ${fmt(x0,0)} m</span>, pero el ascensor está en el piso 10, es decir, en <span class="mono">x = 27 m</span>.</p><p>En t = 0 la gráfica siempre marca la posición real del objeto en ese momento.</p>`,actions:[{label:'Ajustar parámetros'}]}); }
+  if(v===0){ at.result='v = 0, sin movimiento'; sfx.err();
+    return showModal({tone:'warn',eyebrow:'Retroalimentación',title:'El ascensor no se movió',html:'<p>Con <span class="mono">v = 0</span> la recta es horizontal: la posición no cambia con el tiempo y el ascensor se queda quieto.</p>',actions:[{label:'Ajustar parámetros'}]}); }
+  if(v>0){ at.result='Pendiente positiva'; sfx.err(); E.shake=.25;
+    return showModal({tone:'warn',eyebrow:'Retroalimentación · Nivel 1 · Pista',title:'El ascensor no se movió',
+      html:`<p>Elegiste una pendiente positiva (<span class="mono">v = ${fmtSigned(v)} m/s</span>). El sistema detectó que el sentido del movimiento no coincide con la inclinación de tu gráfica.</p>`,
+      question:'Si el ascensor desciende del piso 10 al piso 1, ¿la posición x aumenta o disminuye con el tiempo?',
+      options:[{label:'Aumenta, porque el ascensor recorre más distancia',why:'La distancia recorrida aumenta, pero mira las posiciones: el piso 10 está en x = 27 m y el piso 1 en x = 0 m. ¿Ir de 27 a 0 es subir o bajar el valor de x?'},{label:'Disminuye: pasa de x = 27 m a x = 0 m',correct:true}],
+      right:'Exacto. Si x disminuye con el tiempo, la recta x(t) baja de izquierda a derecha: la pendiente, es decir la velocidad, debe ser <b>negativa</b>.',
+      onWrong:()=>E.quizErr++, afterRight:[{label:'Ajustar parámetros'}]}); }
+  if(-v>V_MAX){ at.result='Velocidad peligrosa'; at.cls='bad';
+    sfx.alarm(); $('#flash').classList.add('on');
+    const tb=2.2, br=.6, xb=27+v*tb;
+    const f=tau=> tau<=tb ? 27+v*tau : xb+v*((Math.min(tau-tb,br))-Math.pow(Math.min(tau-tb,br),2)/(2*br));
+    return startElevRun('danger',f,tb+br,()=>{ $('#flash').classList.remove('on'); E.shake=.35; E.limitShown=true; $('#eLimit').hidden=false;
+      showModal({tone:'danger',eyebrow:'Retroalimentación · Nivel 2',title:'Velocidad peligrosa: frenado de emergencia',
+        html:`<p>Bien: corregiste el signo y la pendiente es negativa, así que el ascensor sí baja. Pero <span class="mono">v = ${fmtSigned(v)} m/s</span> es demasiado rápido.</p><p><b>Una pendiente negativa muy inclinada representa una velocidad de descenso demasiado alta.</b> Mientras más inclinada la recta, más rápido baja. El límite seguro de este ascensor es <span class="mono">|v| ≤ 2,5 m/s</span>.</p>`,
+        actions:[{label:'Restablecer al piso 10',onClick:resetToTop}]}); },{speed:1,shakeUntil:tb}); }
+  const tNeed=27/-v; // tiempo que necesita esta pendiente para llegar exactamente a x = 0
+  const timeGraph=()=>{ const cv=$('#tGraph'); if(!cv) return; const t1=Math.max(15,Math.ceil(Math.max(t,tNeed)/5)*5+5);
+    drawGraph(cv,{t0:0,t1,y0:Math.min(-6,xf-3),y1:31,scale:1.6,yLabel:'x (m)',tLabel:'t (s)',
+      series:[{pts:[[0,27],[t,xf]],color:'rgba(255,181,71,.95)',dash:[7,7],width:3},{pts:[[0,27],[Math.min(t,tNeed),27+v*Math.min(t,tNeed)]],color:'#5ee0ff',width:4}],
+      hlines:[{y:0,label:'Piso 1 · x = 0',color:'#5fe3a1'}],
+      vlines:[{t:tNeed,label:`t necesario = ${fmt(tNeed,1)} s`,color:'#5fe3a1',align:t>tNeed?'right':'left',dy:34},{t,label:`tu t = ${fmt(t,1)} s`,color:'#ffb547',align:t>tNeed?'left':'right',dy:8}],
+      dots:[{t,y:xf,color:'#ffb547',r:6}],legend:[{label:'Tu gráfica',color:'#ffb547',dash:[5,5]},{label:'Hasta x = 0',color:'#5ee0ff'}],legendTop:70}); };
+  if(xf>TOL){ at.result=`Se detuvo en x = ${fmt(xf,1)} m`; at.cls='warn';
+    return startElevRun('short',tau=>27+v*tau,t,()=>{ sfx.err();
+      showModal({tone:'warn',eyebrow:'Retroalimentación · El tiempo importa',title:'Le faltó tiempo al descenso',
+        html:`<p>Con <span class="mono">v = ${fmtSigned(v)} m/s</span> el ascensor necesita <b>t = ${fmt(tNeed,1)} s</b> para llegar a x = 0. Tú elegiste <b>t = ${fmt(t,1)} s</b>: <b>faltan ${fmt(tNeed-t,1)} s</b>, así que la recta termina en <span class="mono">x = ${fmt(xf,1)} m</span>, ${floorText(xf)}.</p><canvas id="tGraph" width="900" height="380" style="width:100%;height:auto;border-radius:8px"></canvas><p><b>El tiempo decide dónde termina la recta.</b> Con <span class="mono">x = x₀ + v·t</span>, puedes alargar t o hacer v más negativa.</p>`,
+        onShow:timeGraph, actions:[{label:'Volver al piso 10',onClick:resetToTop}]}); }); }
+  if(xf<-TOL){ at.result=`Se pasa hasta x = ${fmt(xf,1)} m`; at.cls='warn'; const t0=-27/v;
+    return startElevRun('under',tau=>Math.max(0,27+v*tau),t0,()=>{ sfx.err(); E.shake=.4;
+      showModal({tone:'warn',eyebrow:'Retroalimentación · El tiempo importa',title:'Le diste más tiempo del necesario',
+        html:`<p>Con <span class="mono">v = ${fmtSigned(v)} m/s</span> el ascensor llega a x = 0 en <b>t = ${fmt(tNeed,1)} s</b>. Tú elegiste <b>t = ${fmt(t,1)} s</b>: <b>sobran ${fmt(t-tNeed,1)} s</b>, y en ese tiempo la recta sigue bajando hasta <span class="mono">x = ${fmt(xf,1)} m</span>, por debajo del piso 1. El sistema frenó el ascensor de golpe.</p><canvas id="tGraph" width="900" height="380" style="width:100%;height:auto;border-radius:8px"></canvas><p><b>El tiempo decide dónde termina la recta.</b> Ajusta t (o v) para que la recta termine justo en <span class="mono">x = 0</span>.</p>`,
+        onShow:timeGraph, actions:[{label:'Volver al piso 10',onClick:resetToTop}]}); }); }
+  // correcto
+  at.result='Correcto'; at.cls='ok';
+  const go=()=>runCorrect(t);
+  if(E.verified) return go();
+  E.state='verify'; setElevInputs(false);
+  showModal({tone:'info',eyebrow:'Pregunta de verificación',title:'Antes de iniciar el descenso',
+    html:'<p>Tu configuración llega al piso 1. Para que el ascensor arranque y frene con suavidad, el sistema quiere modificar los extremos de tu gráfica.</p>',
+    question:'Si aplanamos la curva x(t) hasta volverla horizontal al llegar al piso 1, ¿qué le ocurre a la velocidad del ascensor?',
+    options:[{label:'Aumenta, porque la curva sigue bajando',why:'Una curva horizontal ya no baja: la posición deja de cambiar. Fíjate en qué representa la pendiente.'},
+      {label:'Se reduce a cero: el ascensor se detiene',correct:true},
+      {label:'Se vuelve negativa',why:'La velocidad negativa corresponde a una recta que baja. Una línea horizontal no sube ni baja.'},
+      {label:'Se mantiene igual que durante el descenso',why:'Si la pendiente cambia, la velocidad cambia. Horizontal significa pendiente cero.'}],
+    right:'Correcto. Una curva x(t) horizontal significa que la posición no cambia: <b>velocidad cero</b>. Por eso el sistema suaviza tu gráfica: el ascensor acelera al arrancar y desacelera hasta detenerse en el piso 1.',
+    onWrong:()=>E.quizErr++, afterRight:[{label:'Iniciar descenso',onClick:()=>{ E.verified=true; go(); }}]});
+}
+function runCorrect(T){
+  const D=27, r=Math.min(1.5,T/4), vp=D/(T-r);
+  const f=tau=>{ let s; if(tau<r) s=vp*tau*tau/(2*r); else if(tau<=T-r) s=vp*r/2+vp*(tau-r); else { const td=T-tau; s=D-vp*td*td/(2*r); } return 27-s; };
+  E.state='config';
+  startElevRun('ok',f,T,()=>{ E.x=0; E.state='arrived'; E.tEnd=performance.now(); E.doorTarget=1; sfx.chime();
+    toast('¡Reto 1 superado! Llegaste al piso 1 de forma segura.');
+    setTimeout(()=>{ if(S.mode!=='elev') return; showModal({tone:'good',eyebrow:'Reto 1 superado',title:'Las puertas se abren en el piso 1',
+      html:'<p>Observa la gráfica: la recta bajó con pendiente negativa y se aplanó al llegar, justo cuando el ascensor se detuvo. Una última pregunta para cerrar el reto.</p>',
+      actions:[{label:'Continuar',onClick:finalQuiz}]}); },1200);
+  });
+}
+function finalQuiz(){
+  showModal({tone:'info',eyebrow:'Pregunta final',title:'¿Qué describe el movimiento del ascensor?',
+    question:'Configuraste correctamente el descenso del piso 10 al piso 1. ¿Cuál de las siguientes afirmaciones lo describe correctamente?',
+    options:[{label:'La posición aumentó, porque el ascensor recorrió distancia.',why:'La distancia recorrida aumenta, pero la posición pasó de 27 m a 0 m: disminuyó.'},
+      {label:'La posición disminuyó con el tiempo; la pendiente negativa de x(t) indica la velocidad de descenso.',correct:true},
+      {label:'La velocidad fue positiva, porque el ascensor se movió.',why:'Moverse no implica velocidad positiva. El signo indica el sentido: en este sistema, hacia abajo es negativo.'},
+      {label:'La gráfica x(t) fue horizontal durante el descenso.',why:'Una recta horizontal significa que no hay movimiento. Durante el descenso la recta bajaba.'}],
+    right:'¡Correcto! La pendiente de x(t) es la velocidad: negativa porque x disminuye, y su inclinación indica qué tan rápido baja el ascensor.',
+    onWrong:()=>E.quizErr++, afterRight:[{label:'Ver resumen',onClick:showSummary}]});
+}
+function resetToTop(){ E.state='resetting'; E.reset={from:E.x,t:0,T:Math.max(.8,(27-E.x)/12)}; }
+function showSummary(){
+  const errors=E.attempts.filter(a=>a.cls!=='ok').length+E.quizErr;
+  const medal= errors===0?'oro':errors<=2?'plata':'bronce';
+  const msgs={oro:'Lo resolviste sin errores. Dominas la relación entre la pendiente de x(t) y la velocidad.',plata:'Lo resolviste con pocos ajustes. Revisa el historial para ver qué cambió entre intentos.',bronce:'Llegaste al piso 1 después de varios intentos. Te conviene repetir el reto o volver al tutorial.'};
+  $('#sMedal').className='medal '+medal; $('#sMedal').textContent=medal.toUpperCase();
+  $('#sTitle').textContent='Medalla de '+medal; $('#sMsg').textContent=msgs[medal];
+  $('#sTime').textContent=mmss(((E.tEnd||performance.now())-E.t0)/1000); $('#sAtt').textContent=E.attempts.length; $('#sErr').textContent=errors;
+  $('#sRows').innerHTML=E.attempts.map((a,i)=>`<tr data-i="${i}"><td class="n">${i+1}</td><td class="n">${fmt(a.x0,0)} m</td><td class="n">${fmtSigned(a.v)} m/s</td><td class="n">${fmt(a.t,1)} s</td><td><span class="pill ${a.cls}">${a.result}</span></td><td><button class="btn ghost small" data-i="${i}" aria-label="Ver la gráfica del intento ${i+1}">Ver gráfica</button></td></tr>`).join('');
+  E.finalTrace=E.trace.slice(); drawSumGraph(null);
+  R1={medal,time:((E.tEnd||performance.now())-E.t0)/1000,errors,attempts:E.attempts.length};
+  $('#sEx').innerHTML=explainR1(errors); setExplain('s',false);
+  hideModal(); $('#elevPanel').hidden=true; $('#summary').hidden=false; sfx.ok();
+}
+/* historial: gráfica individual por intento y explicación del fenómeno */
+function attemptWhy(a){
+  const tN=a.v<0?27/-a.v:null;
+  if(a.cls==='ok') return 'La recta termina en x = 0 (dentro de la tolerancia): descenso correcto.';
+  if(a.result==='x₀ no coincide') return 'La gráfica no empezaba en x = 27 m, donde estaba el ascensor, así que no se inició el descenso.';
+  if(a.v===0) return 'Con v = 0 la recta es horizontal: el ascensor no se mueve.';
+  if(a.v>0) return 'Pendiente positiva: la recta sube, pero bajar exige que x disminuya.';
+  if(a.result==='Velocidad peligrosa') return 'La recta era demasiado inclinada (|v| > 2,5 m/s): frenado de emergencia.';
+  if(a.result.startsWith('Se pasa')) return `Con esa v bastaban ${fmt(tN,1)} s: sobraron ${fmt(a.t-tN,1)} s y la recta siguió bajando por debajo del piso 1.`;
+  if(a.result.startsWith('Se detuvo')) return `Con esa v hacían falta ${fmt(tN,1)} s: faltaron ${fmt(tN-a.t,1)} s y la recta terminó antes del piso 1.`;
+  return '';
+}
+function drawSumGraph(sel){
+  document.querySelectorAll('#sRows tr').forEach(tr=>tr.classList.toggle('sel',sel!=null&&+tr.dataset.i===sel));
+  $('#sAll').hidden=sel==null; $('#sCap').hidden=sel==null;
+  if(sel==null){ $('#sGraphTitle').textContent='Gráficas obtenidas';
+    const series=E.attempts.filter(a=>a.cls!=='ok').map(a=>({pts:[[0,a.x0],[a.t,a.x0+a.v*a.t]],color:'rgba(255,93,108,.6)',dash:[6,6],width:2}));
+    series.push({pts:E.finalTrace||[],color:'#5ee0ff',width:3.5});
+    drawGraph($('#sGraph'),{t0:0,t1:30,y0:-6,y1:33,scale:2,yLabel:'x (m)',tLabel:'t (s)',series,hlines:[{y:0,label:'Piso 1',color:'#5fe3a1'}],legend:[{label:'Intentos fallidos',color:'rgba(255,93,108,.8)',dash:[5,5]},{label:'Descenso final',color:'#5ee0ff'}],legendTop:30});
+    return; }
+  const a=E.attempts[sel], xfa=a.x0+a.v*a.t, ok=a.cls==='ok', col=ok?'#5ee0ff':'#ff8a95';
+  const series=[{pts:[[0,a.x0],[a.t,xfa]],color:'rgba(255,181,71,.95)',dash:[7,7],width:2.5}], legend=[{label:`Tu gráfica · intento ${sel+1}`,color:'#ffb547',dash:[5,5]}];
+  if(a.trace&&a.trace.length>1){ series.push({pts:a.trace,color:col,width:3.5}); legend.push({label:'Recorrido real',color:col}); }
+  drawGraph($('#sGraph'),{t0:0,t1:Math.max(30,Math.ceil(a.t/5)*5),y0:Math.min(-6,xfa-3),y1:Math.max(33,a.x0+4,xfa+4),scale:2,yLabel:'x (m)',tLabel:'t (s)',series,
+    hlines:[{y:27,label:'Piso 10 · x = 27 m',color:'rgba(230,238,246,.55)'},{y:0,label:'Piso 1',color:'#5fe3a1'}],dots:[{t:a.t,y:xfa,color:ok?'#5fe3a1':'#ff5d6c',r:6}],legend,legendTop:70});
+  $('#sGraphTitle').textContent=`Intento ${sel+1} · ${a.result}`;
+  $('#sCap').innerHTML=`<span class="mono">x₀ = ${fmt(a.x0,0)} m · v = ${fmtSigned(a.v)} m/s · t = ${fmt(a.t,1)} s → x final = ${fmt(xfa,1)} m</span><br>${attemptWhy(a)}`;
+}
+$('#sRows').addEventListener('click',e=>{ const b=e.target.closest('button[data-i]'); if(!b) return; sfx.click(); drawSumGraph(+b.dataset.i); });
+$('#sAll').onclick=()=>{ sfx.click(); drawSumGraph(null); };
+function setExplain(p,open){ const b=$('#'+p+'ExBtn'), body=$('#'+p+'Ex'); body.hidden=!open; b.setAttribute('aria-expanded',String(open)); b.textContent=(open?'▾ ':'▸ ')+'¿Qué acabas de experimentar?'; if(open) body.scrollIntoView({block:'nearest',behavior:reduceMotion?'auto':'smooth'}); }
+$('#sExBtn').onclick=()=>{ sfx.click(); setExplain('s',$('#sEx').hidden); };
+$('#s2ExBtn').onclick=()=>{ sfx.click(); setExplain('s2',$('#s2Ex').hidden); };
+const card=(h,body)=>`<div class="ex-card"><h4>${h}</h4>${body}</div>`;
+function explainR1(errors){
+  const A=E.attempts, n=A.length, c=f=>A.filter(f).length;
+  const over=c(a=>a.result.startsWith('Se pasa')), short=c(a=>a.result.startsWith('Se detuvo')), sign=c(a=>a.v>0&&a.result==='Pendiente positiva'), danger=c(a=>a.result==='Velocidad peligrosa'), x0b=c(a=>a.result==='x₀ no coincide');
+  const li=[`Hiciste <b>${n}</b> intento${n===1?'':'s'} de descenso. Errores en total: <b>${errors}</b> (${errors-E.quizErr} en descensos y ${E.quizErr} en preguntas).`];
+  if(x0b) li.push(`En ${x0b} intento${x0b>1?'s':''} la gráfica no empezaba en x = 27 m (piso 10).`);
+  if(sign) li.push(`En ${sign} intento${sign>1?'s':''} usaste pendiente positiva: la recta subía.`);
+  if(danger) li.push(`En ${danger} intento${danger>1?'s':''} la pendiente fue demasiado inclinada (|v| > 2,5 m/s).`);
+  if(over) li.push(`En ${over} intento${over>1?'s':''} <b>sobró tiempo</b>: la recta siguió bajando por debajo del piso 1.`);
+  if(short) li.push(`En ${short} intento${short>1?'s':''} <b>faltó tiempo</b>: la recta terminó antes del piso 1.`);
+  const names={x0:'x₀',v:'v',t:'t'}, unit={x0:' m',v:' m/s',t:' s'}, dec={x0:0,v:2,t:1};
+  for(let i=Math.max(1,n-3);i<n;i++){ const a=A[i-1], b=A[i]; const ch=['x0','v','t'].filter(k=>a[k]!==b[k]).map(k=>`${names[k]} (${k==='v'?fmtSigned(a[k]):fmt(a[k],dec[k])} → ${k==='v'?fmtSigned(b[k]):fmt(b[k],dec[k])}${unit[k]})`);
+    li.push(`Del intento ${i} al ${i+1} ${ch.length?'cambiaste '+ch.join(', '):'no cambiaste ninguna variable'}.`); }
+  const okA=A.find(a=>a.cls==='ok'); if(okA) li.push(`Configuración correcta: x₀ = ${fmt(okA.x0,0)} m, v = ${fmtSigned(okA.v)} m/s, t = ${fmt(okA.t,1)} s → x final = ${fmt(okA.x0+okA.v*okA.t,1)} m.`);
+  return card('Fundamento técnico',`<p>Con velocidad constante la posición sigue <span class="mono">x(t) = x₀ + v·t</span>: la gráfica es una recta. <b>x₀</b> es dónde está el objeto en t = 0, la <b>pendiente v</b> es cuánto cambia x cada segundo y la <b>duración t</b> decide dónde termina la recta.</p><p>Bajar del piso 10 (x = 27 m) al piso 1 (x = 0) exige Δx = −27 m, es decir v·t = −27 m: al elegir v, el tiempo queda determinado (t = 27 / |v|).</p>`)
+    + card('En la vida real',`<p>Los ascensores reales siguen un perfil parecido al que viste: aceleran suave, viajan a velocidad casi constante y desaceleran antes de la parada para que no se sienta un golpe. En edificios de altura media suelen ir a unos pocos metros por segundo.</p><p>Su controlador hace tu mismo cálculo: con la distancia que falta y la velocidad, decide cuándo empezar a frenar. Un GPS estima la hora de llegada con la misma relación: tiempo = distancia / rapidez.</p>`)
+    + card('Resumen de tu tabla',`<ul>${li.map(x=>`<li>${x}</li>`).join('')}</ul>`);
+}
+function explainR2(err,medal,time){
+  const li=[`Recorriste <b>${fmt(D.dist,0)} m</b> en <b>${mmss(time)}</b> y obtuviste medalla de <b>${medal}</b>.`,
+    `Errores en preguntas sobre v(t): <b>${D.quizErr}</b>. Paradas fuera de la zona de parqueo: <b>${D.parkErr}</b>.`];
+  if(D.quizErr) li.push('Repasa la diferencia entre la <b>altura</b> de v(t) (qué tan rápido vas) y su <b>inclinación</b> (cuánto cambia la velocidad).');
+  if(D.parkErr) li.push('Para estacionar, empieza a frenar antes: a 30 km/h y 3 m/s² necesitas unos 11,6 m para detenerte.');
+  if(R1) li.push(`Reto 1 en esta sesión: medalla de ${R1.medal}, ${R1.attempts} intento${R1.attempts===1?'':'s'}, ${R1.errors} error${R1.errors===1?'':'es'}.`);
+  return card('Fundamento técnico',`<p>En v(t), la <b>altura</b> es la velocidad y la <b>pendiente</b> es la aceleración. Una recta horizontal por encima de cero es velocidad constante; una recta que baja es desaceleración constante.</p><p>Cuando v(t) cruza el eje t, el vehículo se detiene un instante y cambia de dirección: <b>v &lt; 0</b> es moverse en sentido contrario.</p>`)
+    + card('En la vida real',`<p>El control de crucero mantiene v constante: su v(t) es horizontal (a = 0). Al frenar con fuerza constante, la velocidad baja lo mismo cada segundo.</p><p>Por eso la distancia de frenado crece con el cuadrado de la velocidad (d = v² / 2a): a 32 km/h y 3 m/s² son unos 13 m, y al doble de velocidad, cuatro veces más.</p>`)
+    + card('Resumen de tu tabla',`<ul>${li.map(x=>`<li>${x}</li>`).join('')}</ul>`);
+}
+function updateElev(dt){
+  E.door+=Math.sign(E.doorTarget-E.door)*Math.min(Math.abs(E.doorTarget-E.door),dt*1.1);
+  E.doorL.position.x=-.31-.6*E.door; E.doorR.position.x=.31+.6*E.door;
+  if(E.run){ const R=E.run; R.tau+=dt*R.speed; const tau=Math.min(R.tau,R.T); E.x=R.f(tau);
+    const lp=E.trace[E.trace.length-1]; if(tau-lp[0]>=.04) E.trace.push([tau,E.x]);
+    if(R.tau<R.shakeUntil) E.shake=Math.max(E.shake,.06);
+    if(R.tau>=R.T){ E.trace.push([R.T,R.f(R.T)]); E.run=null; $('#eSpeed').hidden=true; if(E.curAttempt) E.curAttempt.trace=E.trace.slice(); R.onEnd(); }
+    E.dirty=true; }
+  if(E.reset){ const r=E.reset; r.t+=dt; const k=Math.min(1,r.t/r.T), e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2; E.x=r.from+(27-r.from)*e;
+    if(k>=1){ E.reset=null; E.x=27; E.trace=[]; E.state='config'; setElevInputs(true); E.dirty=true; } }
+  E.cab.position.y=E.x;
+  E.shake=Math.max(0,E.shake-dt*.6);
+  const a=reduceMotion?0:E.shake*.12;
+  camera.position.set((Math.random()-.5)*a,E.x+1.6+(Math.random()-.5)*a,.55);
+  const moving=E.run||E.reset; $('#fNum').textContent=floorOf(E.x); $('#fArrow').textContent= moving ? (E.reset?'▲':'▼') : '';
+  if(E.state!=='off'&&E.state!=='intro'&&!E.tEnd) $('#eTime').textContent=mmss((performance.now()-E.t0)/1000);
+  if(E.dirty) drawElevGraph();
+}
+
+/* ---------- Reto 2: recorrido al trabajo ---------- */
+const KMH=3.6, V_CRUISE=32/KMH, V_LIM=40/KMH, V_GOAL=30/KMH, BRAKE=3, REV_A=1.5, V_REV=-3, ACC1=2.5;
+const city1=new THREE.Group(), city2=new THREE.Group(), car=new THREE.Group();
+city1.visible=city2.visible=car.visible=false; scene.add(city1,city2,car);
+const zone=new THREE.Group(); zone.visible=false; scene.add(zone);
+{
+  const zm=new THREE.Mesh(new THREE.BoxGeometry(3.4,.03,8),new THREE.MeshBasicMaterial({color:'#5fe3a1',transparent:true,opacity:.32,depthWrite:false,toneMapped:false})); zm.position.y=.02; zone.add(zm);
+  const em=new THREE.MeshBasicMaterial({color:'#5fe3a1',toneMapped:false});
+  [[-1.7,0,.08,8],[1.7,0,.08,8],[0,-4,3.4,.08],[0,4,3.4,.08]].forEach(([x,z,w,d])=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(w,.05,d),em); b.position.set(x,.03,z); zone.add(b); });
+}
+const INTER=[]; for(let k=1;k<=10;k++) INTER.push(70*k);
+const wheels=[]; let cityBuilt=false, hud=null, parkSign=null;
+function rng(seed){ return ()=>{ seed=(seed*16807)%2147483647; return (seed-1)/2147483646; }; }
+const CITY={}; let cluster=null, wheelG=null, downtown=null;
+function buildCity(){
+  if(cityBuilt) return; cityBuilt=true;
+  const roadT=canvasTex(256,256,(c,w,h)=>{ c.fillStyle='#454a51'; c.fillRect(0,0,w,h); for(let i=0;i<600;i++){ c.fillStyle=`rgba(255,255,255,${Math.random()*.05})`; c.fillRect(Math.random()*w,Math.random()*h,2,2); } c.fillStyle='#efefea'; c.fillRect(10,0,5,h); c.fillRect(w-15,0,5,h); c.fillStyle='#ffc24a'; c.fillRect(w/2-3,0,6,h*.5); });
+  roadT.tex.wrapS=roadT.tex.wrapT=THREE.RepeatWrapping;
+  const winT=canvasTex(256,512,(c,w,h)=>{ c.fillStyle='#ffffff'; c.fillRect(0,0,w,h); for(let y=0;y<8;y++) for(let x=0;x<4;x++){ c.fillStyle=Math.random()<.22?'#fff0c8':'#51657c'; c.fillRect(20+x*58,22+y*61,36,40); } });
+  const pole=M('#5d6670',{metalness:.5,roughness:.5}), headM=new THREE.MeshBasicMaterial({color:'#fff6dc'}), white=new THREE.MeshBasicMaterial({color:'#e8e8e2'});
+  const yellowM=new THREE.MeshBasicMaterial({color:'#ffc24a'}), asphalt=M('#454a51',{roughness:.95}), curbM=M('#9aa3ad');
+  Object.assign(CITY,{winT,pole,headM,white,yellowM,asphalt,curbM});
+  const make=(grp,pal,inter,seed)=>{
+    const R=rng(seed), Lr=820, z0=40, zc0=z0-Lr/2;
+    const near=(s,m)=>inter&&inter.some(I=>Math.abs(s-I)<m);
+    const sun=new THREE.DirectionalLight('#fff4e0',2.4); sun.position.set(40,80,30); grp.add(sun);
+    const g=new THREE.Mesh(new THREE.PlaneGeometry(700,Lr+300),M(pal.ground,{roughness:1})); g.rotation.x=-Math.PI/2; g.position.set(60,-.03,zc0); grp.add(g);
+    const rt=roadT.tex.clone(); rt.needsUpdate=true; rt.repeat.set(1,Lr/8);
+    const road=new THREE.Mesh(new THREE.PlaneGeometry(8,Lr),M('#ffffff',{map:rt,roughness:.95})); road.rotation.x=-Math.PI/2; road.position.set(0,0,zc0); grp.add(road);
+    // aceras y bordillos de la avenida, CORTADOS en cada cruce (antes atravesaban la calle transversal)
+    const walkM=M(pal.walk,{roughness:.95}); CITY.walkM=walkM;
+    const segs=[]; let zs=z0; (inter||[]).forEach(I=>{ segs.push([zs,-I+8.05]); zs=-I-8.05; }); segs.push([zs,z0-Lr]);
+    [-1,1].forEach(sd=>segs.forEach(([a,b])=>{ const len=a-b, zc=(a+b)/2; box(4,.15,len,walkM,sd*6.05,.075,zc,grp,false); box(.2,.17,len,curbM,sd*4.05,.085,zc,grp,false); }));
+    const mats=pal.b.map(c=>M(c,{map:winT.tex,roughness:.85}));
+    [-1,1].forEach(sd=>{ for(let z=z0-4; z>z0-Lr; ){ const d=11+R()*9, zc=z-d/2, sNow=-zc;
+      if(near(sNow,d/2+9)){ z-=4; continue; }
+      const h=pal.hmin+R()*(pal.hmax-pal.hmin), w=9+R()*7; box(w,h,d-1.2,mats[Math.floor(R()*mats.length)],sd*(8.3+w/2),h/2,zc,grp,false);
+      if(pal.roof) box(w*.9,.4,(d-1.2)*.9,M(pal.roof),sd*(8.3+w/2),h+.2,zc,grp,false);
+      z-=d; } });
+    for(let s=12;s<Lr-40;s+=32){ if(near(s,12)) continue; const sd=(Math.floor(s/32)%2)?1:-1; box(.12,5,.12,pole,sd*4.6,2.5,-s,grp,false); box(1.2,.08,.12,pole,sd*4.05,4.95,-s,grp,false); box(.5,.08,.25,headM,sd*3.55,4.9,-s,grp,false); }
+    if(pal.trees){ const tm=M('#4f8a4a',{roughness:.9}), trunk=M('#6b4f3a'); for(let s=6;s<Lr-40;s+=15){ if(near(s,11)) continue; const sd=R()<.5?-1:1; cyl(.12,1.4,trunk,sd*5.3,.85,-s,grp,8); const c=new THREE.Mesh(new THREE.ConeGeometry(1,2.6,8),tm); c.position.set(sd*5.3,2.6,-s); grp.add(c); } }
+    // cruces reales: calle transversal con aceras, esquinas, pasos peatonales, línea de pare y semáforo
+    if(inter) inter.forEach((I,k)=>{
+      const zc=-I;
+      const cr=new THREE.Mesh(new THREE.PlaneGeometry(160,8),asphalt); cr.rotation.x=-Math.PI/2; cr.position.set(0,.006,zc); grp.add(cr);
+      for(let x=-77;x<=77;x+=6){ if(Math.abs(x)<10) continue; box(3,.01,.15,yellowM,x,.012,zc,grp,false); }
+      [-1,1].forEach(side=>[-1,1].forEach(sx=>{
+        box(72,.15,4,walkM,sx*44.05,.075,zc+side*6.05,grp,false); box(72,.17,.2,curbM,sx*44.05,.085,zc+side*4.05,grp,false);
+        box(4,.15,4,walkM,sx*6.05,.075,zc+side*6.05,grp,false); box(.2,.17,4,curbM,sx*4.05,.085,zc+side*6.05,grp,false); box(4,.17,.2,curbM,sx*6.05,.085,zc+side*4.05,grp,false);
+      }));
+      [-1,1].forEach(sx=>{ for(let i=-3;i<=3;i++) box(2.4,.01,.55,white,sx*6.05,.013,zc+i*1.1,grp,false); }); // pasos peatonales sobre la calle transversal
+      [-1,1].forEach(side=>{ for(let i=-3;i<=3;i++) box(.55,.01,2.4,white,i*1.1,.013,zc+side*6.05,grp,false); }); // pasos peatonales sobre la avenida
+      box(3.6,.012,.35,white,2,.013,zc+7.8,grp,false); // línea de pare
+      const pz=zc+7.4; box(.12,3.9,.12,pole,4.6,1.95,pz,grp,false);
+      const head=new THREE.Group(); head.position.set(4.6,2.8,pz); grp.add(head); box(.34,.95,.24,M('#1c232b'),0,0,0,head,false);
+      [['#ff3b4a',.3,.22],['#ffc24a',0,.22],['#5fe3a1',-.3,1]].forEach(([c,y,o])=>{ const l=new THREE.Mesh(new THREE.CircleGeometry(.1,18),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,toneMapped:false})); l.position.set(0,y,.125); head.add(l); });
+      const st=canvasTex(512,128,(c)=>{ c.fillStyle='#1f6b3a'; rr(c,0,0,512,128,14); c.fill(); c.strokeStyle='#fff'; c.lineWidth=6; rr(c,8,8,496,112,10); c.stroke(); c.fillStyle='#fff'; c.font='700 62px "IBM Plex Sans", sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText('Calle '+(k+1),256,68); });
+      const sp=new THREE.Mesh(new THREE.PlaneGeometry(1.7,.42),new THREE.MeshBasicMaterial({map:st.tex})); sp.position.set(4.6,3.75,pz+.07); grp.add(sp);
+    });
+  };
+  make(city1,{ground:'#6f8a5c',walk:'#bdb6a9',b:['#d8b48a','#c98f75','#e3d3b4','#a7b8a0','#c7a0a8'],roof:'#7a5a48',hmin:6,hmax:15,trees:true},INTER,7);
+  CITY.down=['#6f8fb0','#8aa0b4','#5d7086','#a4b4c2','#7b8a99'].map(c=>M(c,{map:winT.tex,roughness:.85}));
+  // letrero del trabajo (se ubica en la calle de la derecha al llegar a la fase 4)
+  parkSign=new THREE.Group(); city2.add(parkSign);
+  box(.14,4,.14,pole,4.8,2,0,parkSign,false);
+  const pt=canvasTex(512,256,(c)=>{ c.fillStyle='#0f4c8a'; rr(c,0,0,512,256,20); c.fill(); c.strokeStyle='#fff'; c.lineWidth=8; rr(c,10,10,492,236,14); c.stroke(); c.fillStyle='#fff'; c.font='700 150px "Chakra Petch", sans-serif'; c.textAlign='left'; c.textBaseline='middle'; c.fillText('P',44,132); c.font='600 44px "IBM Plex Sans", sans-serif'; c.fillText('Tu trabajo',170,100); c.font='500 32px "IBM Plex Sans", sans-serif'; c.fillText('Parqueadero',170,160); });
+  const ps=new THREE.Mesh(new THREE.PlaneGeometry(2,1),new THREE.MeshBasicMaterial({map:pt.tex})); ps.position.set(4.8,4.3,0); parkSign.add(ps);
+  buildCar();
+}
+/* Vehículo: sedán low-poly con cabina real (pilares, techo, vidrios, tablero, timón y cuadro de instrumentos) */
+function buildCar(){
+  const paint=M('#2f9e9a',{metalness:.45,roughness:.35}), dark=M('#1c232b',{roughness:.6}), inner=M('#2a3038',{roughness:.85}), innerL=M('#3b434d',{roughness:.85}), liner=M('#c9ccd1',{roughness:.9}), seatM=M('#23282f',{roughness:.9});
+  const glass=new THREE.MeshStandardMaterial({color:'#a9d4f0',metalness:.1,roughness:.05,transparent:true,opacity:.14,depthWrite:false,side:THREE.DoubleSide});
+  const strut=(a,b,w,mat)=>{ const A=new THREE.Vector3(...a), B=new THREE.Vector3(...b), d=B.clone().sub(A), m=new THREE.Mesh(new THREE.BoxGeometry(w,w,d.length()),mat); m.position.copy(A).add(B).multiplyScalar(.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),d.normalize()); car.add(m); return m; };
+  const pane=(w,h,x,y,z,rx,ry)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),glass); m.position.set(x,y,z); m.rotation.set(rx,ry,0,'YXZ'); car.add(m); return m; };
+  // carrocería
+  box(1.84,.45,4.3,paint,0,.58,0,car,false);
+  box(1.8,.06,1.45,paint,0,.83,-1.43,car,false); box(1.8,.06,.75,paint,0,.835,1.78,car,false);
+  box(1.86,.16,.12,dark,0,.42,-2.16,car,false); box(1.86,.16,.12,dark,0,.42,2.16,car,false);
+  // pilares A, B, C, retrovisores y techo
+  [-1,1].forEach(sx=>{ strut([sx*.82,.86,-.72],[sx*.78,1.7,-.22],.06,paint); strut([sx*.81,.86,.72],[sx*.79,1.7,.72],.07,paint); strut([sx*.78,1.7,1.3],[sx*.82,.86,1.72],.07,paint);
+    box(.18,.1,.06,paint,sx*1.0,1.0,-.62,car,false); });
+  box(1.6,.06,1.54,paint,0,1.73,.54,car,false); box(1.54,.02,1.48,liner,0,1.695,.54,car,false);
+  // vidrios
+  pane(1.58,.98,0,1.28,-.47,Math.atan2(.5,.84),0);
+  pane(1.58,.94,0,1.28,1.51,-Math.atan2(.42,.84),0);
+  [-1,1].forEach(sx=>pane(1.95,.82,sx*.81,1.28,.55,0,Math.PI/2));
+  // interior: tablero, repisa, bitácora, visera, puertas, consola, asientos, espejo
+  box(1.66,.2,.5,inner,0,.93,-.52,car,false); box(1.6,.03,.22,innerL,0,1.045,-.66,car,false);
+  box(.46,.2,.2,inner,-.38,1.09,-.56,car,false);
+  [-1,1].forEach(sx=>box(.05,.3,1.7,innerL,sx*.8,.94,.45,car,false));
+  box(.22,.16,.7,innerL,0,.88,.15,car,false); cyl(.012,.14,M('#9aa3ad',{metalness:.6}),0,1.01,.18,car,8);
+  [-.38,.38].forEach(x=>{ box(.5,.14,.5,seatM,x,.88,.85,car,false); box(.5,.64,.1,seatM,x,1.22,1.12,car,false); box(.26,.16,.08,seatM,x,1.62,1.16,car,false); });
+  box(1.5,.14,.45,seatM,0,.88,1.45,car,false); box(1.5,.55,.1,seatM,0,1.18,1.66,car,false);
+  box(.2,.055,.02,dark,0,1.635,-.27,car,false); { const mf=new THREE.Mesh(new THREE.PlaneGeometry(.18,.042),new THREE.MeshBasicMaterial({color:'#8fa4b8'})); mf.position.set(0,1.635,-.259); car.add(mf); }
+  // ruedas y luces
+  [[-.86,1.35],[.86,1.35],[-.86,-1.35],[.86,-1.35]].forEach(([x,z])=>{ const pv=new THREE.Group(); pv.position.set(x,.34,z); car.add(pv); const w=cyl(.34,.26,dark,0,0,0,pv,18); w.rotation.z=Math.PI/2; box(.27,.12,.12,M('#b9c3cd',{metalness:.7}),0,0,0,pv,false); wheels.push(pv); });
+  [-.6,.6].forEach(x=>{ box(.36,.12,.05,new THREE.MeshBasicMaterial({color:'#fff8e6'}),x,.68,-2.16,car,false); box(.36,.1,.05,new THREE.MeshBasicMaterial({color:'#ff3b4a'}),x,.7,2.16,car,false); });
+  // timón con radios y columna
+  const wm=M('#15191e',{roughness:.5});
+  wheelG=new THREE.Group(); wheelG.position.set(-.38,.98,-.2); wheelG.rotation.x=-.45; car.add(wheelG);
+  wheelG.add(new THREE.Mesh(new THREE.TorusGeometry(.17,.022,10,32),wm));
+  { const hub=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.04,16),wm); hub.rotation.x=Math.PI/2; wheelG.add(hub);
+    [0,Math.PI,-Math.PI/2].forEach(a=>{ const sp=new THREE.Mesh(new THREE.BoxGeometry(.13,.024,.018),wm); sp.position.set(Math.cos(a)*.1,Math.sin(a)*.1,0); sp.rotation.z=a; wheelG.add(sp); }); }
+  strut([-.38,.97,-.23],[-.38,.93,-.5],.05,wm);
+  // cuadro de instrumentos (velocímetro del carro)
+  cluster=canvasTex(640,280);
+  const cp=new THREE.Mesh(new THREE.PlaneGeometry(.38,.166),new THREE.MeshBasicMaterial({map:cluster.tex,toneMapped:false})); cp.position.set(-.38,1.19,-.445); cp.rotation.x=-.22; car.add(cp);
+}
+/* Calle de la derecha del cruce elegido: zona de oficinas hacia +x (allí se gira y se estaciona) */
+function buildDowntown(I){
+  if(downtown){ city2.remove(downtown); downtown.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); }
+  downtown=new THREE.Group(); city2.add(downtown); city2.visible=true;
+  const R=rng(13+I), zc=-I, X0=80, X1=330, L=X1-X0, xm=(X0+X1)/2;
+  const road=new THREE.Mesh(new THREE.PlaneGeometry(L,8),CITY.asphalt); road.rotation.x=-Math.PI/2; road.position.set(xm,.006,zc); downtown.add(road);
+  for(let x=X0+3;x<X1;x+=6) box(3,.01,.15,CITY.yellowM,x,.012,zc,downtown,false);
+  [-1,1].forEach(side=>{ box(L,.15,4,CITY.walkM,xm,.075,zc+side*6.05,downtown,false); box(L,.17,.2,CITY.curbM,xm,.085,zc+side*4.05,downtown,false);
+    for(let x=26;x<X1;){ const d=11+R()*9, w=9+R()*7, h=16+R()*26; box(d-1.2,h,w,CITY.down[Math.floor(R()*CITY.down.length)],x+d/2,h/2,zc+side*(8.3+w/2),downtown,false); x+=d; }
+    for(let x=30;x<X1;x+=32){ box(.12,5,.12,CITY.pole,x,2.5,zc+side*4.6,downtown,false); box(.12,.08,1.2,CITY.pole,x,4.95,zc+side*4.05,downtown,false); box(.25,.08,.5,CITY.headM,x,4.9,zc+side*3.55,downtown,false); } });
+}
+
+const D={state:'off'};
+function resetDrive(){ Object.assign(D,{head:0,Xs:0,Zs:0,stop:null,turn:null,uiT:0,state:'intro',phase:1,seg:1,s:0,x:0,v:0,a:0,t:0,trace:[[0,0]],xtrace:[[0,0]],route:[[0,0,0]],quizErr:0,parkErr:0,cruise:false,cruiseT:0,cruiseDone:false,I:null,Ik:0,crossQ:false,crossT:null,aUsed:{},lock:false,P:null,hold:{w:false,s:false},tEnd:null,board:0,wasMoving:false,turnY:null,turnX:null,dist:0,brakeStart:null}); }
+const dAcc=$('#dAcc');
+dAcc.addEventListener('input',()=>{ $('#odAcc').textContent=fmt(+dAcc.value,1)+' m/s²'; });
+function bindPedal(id,k){ const b=$(id); const on=e=>{ audio(); D.hold[k]=true; b.classList.add('on'); e.preventDefault(); }; const off=()=>{ if(D.hold) D.hold[k]=false; b.classList.remove('on'); };
+  b.addEventListener('pointerdown',on); ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,off)); }
+bindPedal('#pedW','w'); bindPedal('#pedS','s');
+
+const PH={
+  1:{tag:'Reto 2 · Avenida principal',title:'Avanza por la avenida',obj:'Mantén W para acelerar. Al llegar a 30 km/h se activa la conducción automática a 32 km/h. Mira la velocidad en el tablero y la gráfica v(t) en este panel.'},
+  2:{tag:'Reto 2.2 · Falla de la conducción automática',title:'Modo manual: frena y vuelve',obj:'La conducción automática no tomó el giro. Mantén S para frenar hasta detenerte. Suelta, y vuelve a mantener S para ir en reversa hasta la zona verde antes del cruce. Para detener la reversa usa W.'},
+  3:{tag:'Reto 2.2 · Vía correcta',title:'Controla la aceleración',obj:'Elige un valor en el mando de aceleración y mantén W. Prueba al menos dos valores distintos y compara la inclinación de v(t). Llega a 30 km/h.'},
+  4:{tag:'Reto 2.2 · Llegada',title:'Estaciona en tu trabajo',obj:'Frena con S para detenerte dentro de la zona verde frente al parqueadero. El freno aplica una desaceleración constante de 3 m/s².'},
+};
+function setPhaseUI(){ const p=PH[D.phase]; $('#dTag').textContent=p.tag; $('#dTitle').textContent=p.title; $('#dObj').textContent=p.obj; $('#dAccField').hidden=D.phase<3; }
+function dStatus(){
+  const kmh=D.v*KMH; let t='', ok=false;
+  if(D.state==='turning'){ t=`Conducción automática: girando a la derecha hacia la Calle ${D.Ik}…`; }
+  else if(D.phase===1){ if(!D.cruise&&!D.cruiseDone) t=`Velocidad: ${fmt(Math.max(0,kmh),0)} de 30 km/h`; else if(D.I==null) t=`Conducción automática a 32 km/h · ${fmt(Math.min(D.cruiseT,5),1)} de 5 s con v(t) horizontal`; else t=`Conducción automática · giro en la Calle ${D.Ik} en ${Math.max(0,Math.round(D.I-D.s))} m`; }
+  else if(D.phase===2){ const d=D.s-D.stop; t= Math.abs(d)<=4 ? (D.v===0?'Estás detenido antes del cruce.':'Estás en la zona: detente (v = 0).') : `Zona antes del cruce: ${fmt(Math.abs(d),0)} m ${d>0?'atrás':'adelante'}`; ok=Math.abs(d)<=4; }
+  else if(D.phase===3){ const used=Object.entries(D.aUsed).filter(([k,v])=>v>=.8).map(([k])=>fmt(+k,1)); t=`Valores probados: ${used.length?used.join(' · ')+' m/s²':'ninguno'} (${Math.min(used.length,2)}/2) · ${fmt(Math.max(0,kmh),0)}/30 km/h`; }
+  else if(D.phase===4){ const d=D.P-D.s; t= Math.abs(d)<=4 ? 'Dentro de la zona: detente.' : `Zona de parqueo: ${fmt(Math.abs(d),0)} m ${d>0?'adelante':'atrás'}`; ok=Math.abs(d)<=4; }
+  const el=$('#dStatus'); if(el.textContent!==t) el.textContent=t; el.className='status'+(ok?' ok':'');
+}
+function askQ1(){
+  D.state='pause';
+  showModal({tone:'info',eyebrow:'Validación · Gráfica v(t)',title:'Analiza la gráfica v(t)',
+    html:'<p>Vas por la avenida en conducción automática y el tablero marca 32 km/h. La gráfica v(t) de los últimos segundos es una recta perfectamente horizontal:</p><canvas id="q1G" width="900" height="340" style="width:100%;height:auto;border-radius:8px"></canvas>',
+    onShow:()=>{ const cv=$('#q1G'); if(!cv) return; const t1=D.t, t0=Math.max(0,t1-15); drawGraph(cv,{t0,t1:t1+.5,y0:-5,y1:45,scale:1.6,yLabel:'v (km/h)',tLabel:'t (s)',series:[{pts:D.trace.filter(p=>p[0]>=t0),color:'#5ee0ff',width:4}],hlines:[{y:32,label:'32 km/h',color:'rgba(255,181,71,.85)'}]}); },
+    question:'¿Qué indica una recta horizontal en la gráfica v(t)?',
+    options:[{label:'Que el vehículo está detenido, porque la recta no tiene inclinación',cmp:true,why:'Asistente: analiza de nuevo el velocímetro y la gráfica. Compara estos dos vehículos:<canvas id="cmpG" width="900" height="380" style="width:100%;height:auto;margin-top:8px;border-radius:8px"></canvas>Las dos rectas son horizontales, pero a diferente altura. La <b>inclinación</b> de v(t) es la aceleración; la <b>altura</b> es la velocidad. Una pendiente nula no significa estar en reposo.'},
+      {label:'Que el vehículo se mueve con velocidad constante de 32 km/h: su aceleración es cero',correct:true},
+      {label:'Que el vehículo acelera de forma constante',why:'Si acelerara, v(t) subiría con el tiempo. Aquí la velocidad no cambia.'},
+      {label:'Que el vehículo está frenando',why:'Al frenar, v(t) bajaría hacia cero. Aquí se mantiene en 32 km/h.'}],
+    right:'Correcto. Una recta horizontal <b>por encima de cero</b> es velocidad constante (32 km/h), no reposo. Estar detenido implica v = 0: la recta estaría sobre el eje t.',
+    onWrong:(op)=>{ D.quizErr++; if(op&&op.cmp){ const cv=$('#cmpG'); if(cv) drawGraph(cv,{t0:0,t1:10,y0:-5,y1:45,scale:1.6,yLabel:'v (km/h)',tLabel:'t (s)',series:[{pts:[[0,32],[10,32]],color:'#5ee0ff',width:4},{pts:[[0,0],[10,0]],color:'#ffb547',width:4}],legend:[{label:'Vehículo a 32 km/h',color:'#5ee0ff'},{label:'Vehículo detenido (0 km/h)',color:'#ffb547'}],legendTop:60}); } },
+    afterRight:[{label:'Continuar el recorrido',onClick:()=>{ const k=INTER.findIndex(I=>I>D.s+28); D.I=INTER[k]; D.Ik=k+1; buildDowntown(D.I); toast(`GPS: tu trabajo queda por la Calle ${D.Ik}. La conducción automática girará a la derecha en ${Math.round(D.I-D.s)} m.`,4000); D.state='drive'; }}]});
+}
+function askQ2(){
+  D.state='pause';
+  showModal({tone:'info',eyebrow:'Pausa · Pantalla dividida',title:'La gráfica cruzó el eje horizontal',
+    html:'<p>Pusiste marcha atrás y la velocidad pasó de positiva a negativa. Observa el punto donde v(t) cruza el eje t, y compáralo con x(t).</p><canvas id="crossG" width="900" height="360" style="width:100%;height:auto;border-radius:8px"></canvas><canvas id="crossX" width="900" height="300" style="width:100%;height:auto;border-radius:8px"></canvas>',
+    question:'¿Qué significa el punto donde v(t) cruza el eje horizontal?',
+    options:[{label:'El vehículo se detiene un instante (v = 0) y cambia de dirección',correct:true},
+      {label:'El vehículo vuelve a la posición x = 0',why:'Cruzar el eje en v(t) habla de la velocidad, no de la posición. Mira x(t): la posición no es cero, solo empezó a disminuir.'},
+      {label:'El vehículo alcanza su velocidad máxima',why:'En ese punto la velocidad es cero, no máxima.'},
+      {label:'Es un error: la velocidad no puede ser negativa',why:'La velocidad negativa existe: indica que te mueves en sentido contrario al eje x.'}],
+    right:'Exacto. En el cruce la velocidad instantánea es cero y el vehículo cambia de dirección. <b>v &lt; 0</b> significa moverse en sentido contrario: por eso ahora x(t) disminuye.',
+    onWrong:()=>D.quizErr++,
+    onShow:()=>{ const cv=$('#crossG'); const t1=D.t, t0=Math.max(0,t1-12); const pts=D.trace.filter(p=>p[0]>=t0);
+      drawGraph(cv,{t0,t1:t1+.5,y0:-15,y1:40,scale:1.6,title:'v(t) · Velocidad',yLabel:'v (km/h)',tLabel:'t (s)',series:[{pts,color:'#5ee0ff',width:4}],dots:D.crossT!=null?[{t:D.crossT,y:0,color:'#ffb547',r:7}]:[],hlines:[{y:0,label:'v = 0 · cambio de dirección',color:'#ffb547'}]});
+      const xp=D.xtrace.filter(p=>p[0]>=t0), xv=xp.map(p=>p[1]), cx=$('#crossX'); if(cx) drawGraph(cx,{t0,t1:t1+.5,y0:Math.min(...xv)-5,y1:Math.max(...xv)+5,scale:1.6,title:'x(t) · Posición',yLabel:'x (m)',tLabel:'t (s)',series:[{pts:xp,color:'#5ee0ff',width:4}],vlines:D.crossT!=null?[{t:D.crossT,label:'v = 0',color:'#ffb547'}]:[]}); },
+    afterRight:[{label:'Seguir en reversa',onClick:()=>{ D.state='drive'; }}]});
+}
+function askTurn(){
+  D.state='pause';
+  showModal({tone:'good',eyebrow:'Cruce de la Calle '+D.Ik,title:'Te detuviste antes del cruce',html:'<p>Al presionar el botón, la <b>conducción automática</b> toma el giro a la derecha hacia la vía correcta. Allí volverás al modo manual para elegir la aceleración con el mando y ver cómo cambia la inclinación de v(t).</p>',
+    actions:[{label:'Girar a la derecha',onClick:doTurn}]});
+}
+function doTurn(){ // giro real: el carro recorre un cuarto de circunferencia hacia la calle de la derecha
+  sfx.click(); const s=D.s, R=clamp(D.I-2-s,3,10);
+  D.turn={tau:0,dur:4.5,R,cx:2+R,cz:-s}; zone.visible=false; D.cruise=false; D.state='turning';
+}
+function askQ3(){
+  showModal({tone:'good',eyebrow:'Llegaste a tu trabajo',title:'Estacionaste en la zona correcta',
+    html:'<p>Mientras frenabas, la gráfica v(t) bajó en línea recta hasta llegar a cero.</p>',
+    question:'¿Qué indica que v(t) baje en línea recta hasta cero mientras frenas?',
+    options:[{label:'Una desaceleración constante: la velocidad disminuye la misma cantidad cada segundo',correct:true},
+      {label:'Que el vehículo va a velocidad constante',why:'Con velocidad constante v(t) sería horizontal. Aquí baja.'},
+      {label:'Que el vehículo está acelerando',why:'v(t) baja, así que la velocidad disminuye: la aceleración es negativa (desaceleración).'},
+      {label:'Que la posición del vehículo disminuye',why:'v(t) habla de velocidad. Mientras frenabas hacia adelante, x seguía aumentando, cada vez más despacio.'}],
+    right:'¡Correcto! Una recta que baja en v(t) es aceleración negativa constante: con el freno a 3 m/s², pierdes 3 m/s (10,8 km/h) cada segundo.',
+    onWrong:()=>D.quizErr++, afterRight:[{label:'Ver resumen',onClick:showSummary2}]});
+}
+function medalFor(err){ return err===0?'oro':err<=2?'plata':'bronce'; }
+let summaryText='';
+function showSummary2(){
+  const err=D.quizErr+D.parkErr, medal=medalFor(err), time=(D.tEnd-D.t0)/1000;
+  const msgs={oro:'Recorrido perfecto: interpretaste v(t) sin errores en cada tramo.',plata:'Llegaste con pocos errores. Revisa las gráficas para ver en qué tramos dudaste.',bronce:'Llegaste a tu trabajo. Te conviene repetir el reto prestando atención a la altura y la inclinación de v(t).'};
+  $('#s2Medal').className='medal '+medal; $('#s2Medal').textContent=medal.toUpperCase(); $('#s2Title').textContent='Medalla de '+medal; $('#s2Msg').textContent=msgs[medal];
+  $('#s2Time').textContent=mmss(time); $('#s2Dist').textContent=fmt(D.dist,0)+' m'; $('#s2Err').textContent=err;
+  const rows=[[ 'Reto 1 · El ascensor', R1?R1.medal:null, R1?mmss(R1.time):'—', R1?R1.errors:'—', 'Pendiente de x(t) = velocidad' ],[ 'Reto 2 · Recorrido al trabajo', medal, mmss(time), err, 'Altura e inclinación de v(t)' ]];
+  $('#s2Rows').innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]?`<span class="pill ${r[1]==='oro'?'ok':r[1]==='plata'?'warn':'bad'}">${r[1].toUpperCase()}</span>`:'<span class="pill warn">Sin realizar</span>'}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td><td>${r[4]}</td></tr>`).join('');
+  // mapa
+  const cv=$('#s2Map'), c=cv.getContext('2d'), W=cv.width, H=cv.height; c.clearRect(0,0,W,H); c.fillStyle='rgba(6,14,22,.92)'; rr(c,0,0,W,H,24); c.fill();
+  const pts=D.route; const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]); const minX=Math.min(...xs,-10), maxX=Math.max(...xs,10), minY=Math.min(...ys,0), maxY=Math.max(...ys,10);
+  const sc=Math.min((W-120)/(maxX-minX||1),(H-120)/(maxY-minY||1)); const X=x=>60+(x-minX)*sc+((W-120)-(maxX-minX)*sc)/2, Y=y=>H-60-(y-minY)*sc;
+  c.strokeStyle='rgba(142,163,184,.25)'; c.lineWidth=14; c.lineCap='round'; c.beginPath(); c.moveTo(X(0),Y(minY)); c.lineTo(X(0),Y(maxY)); c.stroke(); if(D.turnY!=null){ c.beginPath(); c.moveTo(X(0),Y(D.turnY)); c.lineTo(X(maxX),Y(D.turnY)); c.stroke(); }
+  for(let i=1;i<pts.length;i++){ const a=pts[i-1], b=pts[i]; const off=b[2]?10:0; c.strokeStyle=b[2]?'#ffb547':'#5ee0ff'; c.lineWidth=5; c.beginPath(); c.moveTo(X(a[0])+(a[2]?10:0),Y(a[1])); c.lineTo(X(b[0])+off,Y(b[1])); c.stroke(); }
+  const mark=(x,y,col,txt,dx=12)=>{ c.fillStyle=col; c.beginPath(); c.arc(X(x),Y(y),9,0,7); c.fill(); c.font='600 22px "IBM Plex Sans", sans-serif'; c.fillStyle='#e6eef6'; c.textAlign=dx<0?'right':'left'; c.textBaseline='middle'; c.fillText(txt,X(x)+dx+(dx<0?-6:6),Y(y)); };
+  mark(0,0,'#8ea3b8','Casa');
+  if(D.turnY!=null) mark(0,D.turnY,'#ffb547','Cruce Calle '+D.Ik,-14);
+  const lp=pts[pts.length-1]; mark(lp[0],lp[1],'#5fe3a1','Trabajo',14);
+  c.font='500 19px "IBM Plex Sans", sans-serif'; c.textAlign='left'; c.fillStyle='#5ee0ff'; c.fillText('— adelante',24,32); c.fillStyle='#ffb547'; c.fillText('— reversa',170,32);
+  drawGraph($('#s2X'),{t0:0,t1:Math.ceil(D.t),y0:Math.min(0,...D.xtrace.map(p=>p[1]))-5,y1:Math.max(...D.xtrace.map(p=>p[1]))+15,scale:1.5,yLabel:'x (m)',tLabel:'t (s)',series:[{pts:D.xtrace,color:'#5ee0ff',width:4}]});
+  drawGraph($('#s2V'),{t0:0,t1:Math.ceil(D.t),y0:-15,y1:45,scale:1.5,yLabel:'v (km/h)',tLabel:'t (s)',series:[{pts:D.trace,color:'#5ee0ff',width:4}],hlines:[{y:32,label:'32 km/h',color:'rgba(255,181,71,.8)'}]});
+  summaryText=['NEXORA · Resumen de la experiencia multimedia (Física 1)', '',
+    R1?`Reto 1 · El ascensor: medalla ${R1.medal}, tiempo ${mmss(R1.time)}, ${R1.attempts} intentos, ${R1.errors} errores.`:'Reto 1 · El ascensor: sin realizar en esta sesión.',
+    `Reto 2 · Recorrido al trabajo: medalla ${medal}, tiempo ${mmss(time)}, ${fmt(D.dist,0)} m recorridos, ${err} errores (${D.quizErr} en preguntas, ${D.parkErr} al estacionar).`, '',
+    'Conceptos trabajados:', '- La pendiente de x(t) es la velocidad.', '- Bajar (x disminuye) implica pendiente negativa.', '- v(t) horizontal = velocidad constante; su altura es la rapidez.', '- La pendiente de v(t) es la aceleración.', '- Cuando v(t) cruza el eje t, el objeto se detiene un instante y cambia de dirección.', '- Frenar con fuerza constante = desaceleración constante: v(t) baja en línea recta.'].join('\n');
+  $('#s2Copy').innerHTML=''; $('#s2CopyBtn').textContent='Copiar resumen';
+  $('#s2Ex').innerHTML=explainR2(err,medal,time); setExplain('s2',false);
+  hideModal(); $('#drivePanel').hidden=true; $('#speedo').hidden=true; $('#summary2').hidden=false; sfx.ok();
+}
+$('#s2CopyBtn').onclick=()=>{ sfx.click(); const b=$('#s2CopyBtn');
+  const fallback=()=>{ $('#s2Copy').innerHTML='<p class="lede" style="margin-bottom:6px">Selecciona el texto y cópialo:</p><textarea class="copybox" readonly></textarea>'; const ta=$('#s2Copy textarea'); ta.value=summaryText; ta.focus(); ta.select(); };
+  try{ navigator.clipboard.writeText(summaryText).then(()=>{ b.textContent='Resumen copiado'; },fallback); }catch(e){ fallback(); } };
+
+function enterDrive(){
+  audio(); hideAllUI(); buildCity(); S.mode='drive';
+  city1.visible=true; car.visible=true; scene.background=SKY; scene.fog=new THREE.Fog('#b7cde0',45,190); hemi.intensity=1.5;
+  resetDrive(); D.state='intro'; dAcc.value=1; $('#odAcc').textContent='1,0 m/s²'; parkSign.visible=false; city2.visible=false; zone.rotation.y=0; car.rotation.y=0; setDGraph('v');
+  $('#menuBtn').hidden=false; $('#sceneChip').textContent='Reto 2 · Recorrido al trabajo';
+  car.position.set(2,0,0); camera.position.set(6.2,1.7,4.2); S.yaw=Math.atan2(4.2,4.2); S.pitch=-.12;
+  showModal({center:true,tone:'info',eyebrow:'Reto 2 · Recorrido al trabajo',title:'Tu vehículo te espera',
+    html:'<p>Saliste del edificio. Conduce desde tu residencia hasta tu trabajo. La velocidad aparece en el <b>tablero del vehículo</b> y la gráfica v(t) en el <b>panel de la derecha</b> (su botón cambia a x(t)).</p><p>Controles: <span class="mono">W</span> acelerar · <span class="mono">S</span> frenar y reversa · arrastra para mirar. También puedes usar los pedales del panel.</p><p>En este simulador no hay fricción: si no aceleras ni frenas, la velocidad se mantiene.</p>',
+    actions:[{label:'Subir al vehículo',onClick:()=>{ D.state='boarding'; D.board=0; D.from={x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw:S.yaw,pitch:S.pitch}; }}]});
+}
+
+const DRV=new THREE.Vector3(-.38,1.34,.42); // ojos del conductor en coordenadas del carro
+function updateDrive(dt){
+  if(D.state==='boarding'){ D.board=Math.min(1,D.board+dt/1.4); const k=D.board<.5?2*D.board*D.board:1-Math.pow(-2*D.board+2,2)/2, f=D.from;
+    camera.position.set(f.x+(2+DRV.x-f.x)*k, f.y+(DRV.y-f.y)*k, f.z+(DRV.z-f.z)*k); S.yaw=f.yaw*(1-k); S.pitch=f.pitch+(-.05-f.pitch)*k;
+    if(D.board>=1){ D.state='drive'; D.t0=performance.now(); $('#drivePanel').hidden=false; $('#hint').hidden=false; $('#hint').innerHTML='<kbd>W</kbd> acelerar · <kbd>S</kbd> frenar / reversa · <kbd>G</kbd> cambiar gráfica · <kbd>Arrastrar</kbd> mirar'; setPhaseUI(); }
+    drawCluster(); return; }
+  if(D.state==='intro'){ drawCluster(); return; }
+  if(D.state==='drive'){
+    const inW=!!(keys.KeyW||keys.ArrowUp||D.hold.w), inS=!!(keys.KeyS||keys.ArrowDown||D.hold.s);
+    const revOK=D.phase===2||D.phase===4, accW=D.phase>=3?+dAcc.value:ACC1;
+    let a=0; const v0=D.v;
+    if(D.cruise){ a= D.v<V_CRUISE ? ACC1 : 0; }
+    else if(D.lock){ if(!inW&&!inS) D.lock=false; }
+    else if(inW&&!inS){ a= D.v<0 ? BRAKE : accW; }
+    else if(inS&&!inW){ a= D.v>0 ? -BRAKE : (revOK ? -REV_A : 0); }
+    let v=D.v+a*dt;
+    if(D.cruise && v>V_CRUISE) v=V_CRUISE;
+    if((v0>0&&v<=0)||(v0<0&&v>=0)){ v=0; D.lock=true; }
+    v=clamp(v,revOK?V_REV:0,V_LIM);
+    if(v0>0 && v<=0 && D.phase===2 && D.crossT==null) D.crossT=D.t+dt;
+    if(v0===0 && v<0 && D.phase===2 && D.crossT==null) D.crossT=D.t;
+    D.a=(v-v0)/dt; D.v=v; D.t+=dt; D.s+=v*dt; D.x+=v*dt; D.dist+=Math.abs(v*dt);
+    if(D.phase===4 && v0>0 && inS && D.brakeStart==null) D.brakeStart=D.t;
+    const lp=D.trace[D.trace.length-1]; if(D.t-lp[0]>=.1){ const [px,pz]=carPose(); D.trace.push([D.t,v*KMH]); D.xtrace.push([D.t,D.x]); D.route.push([px-2,-pz,v<0?1:0]); }
+    // fases
+    if(D.phase===1){
+      if(!D.cruise&&!D.cruiseDone&&D.v>=V_GOAL){ D.cruise=true; toast('Conducción automática activada: el vehículo mantiene 32 km/h. Mira cómo queda v(t).'); sfx.click(); }
+      if(D.cruise&&D.v>=V_CRUISE-1e-6&&D.I==null){ D.cruiseT+=dt; if(D.cruiseT>=5) askQ1(); }
+      if(D.I!=null&&D.s>D.I+7){ D.cruise=false; D.cruiseDone=true; D.phase=2; D.stop=D.I-8; setPhaseUI(); sfx.err();
+        toast(`¡Falla de la conducción automática! No giró en la Calle ${D.Ik}. Regresando al modo manual: frena hasta detenerte.`,5200);
+        zone.rotation.y=0; zone.position.set(2,0,-D.stop); zone.visible=true; }
+    } else if(D.phase===2){
+      if(!D.crossQ&&D.v<=-1.5){ D.crossQ=true; askQ2(); }
+      if(D.crossQ&&D.v===0&&!inW&&!inS&&Math.abs(D.s-D.stop)<=4&&D.state==='drive') askTurn();
+    } else if(D.phase===3){
+      if(inW&&a>0) D.aUsed[accW]=(D.aUsed[accW]||0)+dt;
+      const n=Object.values(D.aUsed).filter(x=>x>=.8).length;
+      if(n>=2&&D.v>=V_GOAL){ D.phase=4; D.P=D.s+60; zone.rotation.y=Math.PI/2; zone.position.set(D.Xs+D.P,0,D.Zs); zone.visible=true; parkSign.position.set(D.Xs+D.P+1,0,-D.I); parkSign.rotation.y=-Math.PI/2; parkSign.visible=true; setPhaseUI(); sfx.ok(); toast('GPS: el parqueadero de tu trabajo está a 60 m, a la derecha.',3800); }
+    } else if(D.phase===4){
+      const moving=Math.abs(v0)>0;
+      if(moving&&D.v===0){ const d=D.P-D.s; if(Math.abs(d)<=4){ D.state='done'; D.tEnd=performance.now(); sfx.chime(); toast('¡Llegaste a tu trabajo!',3000); setTimeout(()=>{ if(S.mode==='drive') askQ3(); },900); }
+        else { D.parkErr++; sfx.err(); toast(`Te detuviste a ${fmt(Math.abs(d),0)} m de la zona. Ajusta con ${d>0?'W':'S'}.`,3200); } }
+    }
+  } else if(D.state==='turning'){ // la conducción automática toma la curva con un perfil de velocidad suave
+    const T=D.turn; T.tau+=dt; const u=Math.min(1,T.tau/T.dur), e=u*u*(3-2*u), de=6*u*(1-u)/T.dur, phi=Math.PI/2*e;
+    const v0=D.v, v=T.R*Math.PI/2*de; D.a=(v-v0)/dt; D.v=v; D.t+=dt; D.x+=v*dt; D.dist+=v*dt;
+    const lp=D.trace[D.trace.length-1]; if(D.t-lp[0]>=.1){ D.trace.push([D.t,v*KMH]); D.xtrace.push([D.t,D.x]); D.route.push([T.cx-T.R*Math.cos(phi)-2,-(T.cz-T.R*Math.sin(phi)),0]); }
+    if(u>=1){ D.seg=2; D.Xs=T.cx; D.Zs=T.cz-T.R; D.turnY=-D.Zs; D.s=0; D.v=0; D.a=0; D.phase=3; D.state='drive'; setPhaseUI(); sfx.ok(); toast('Giro completado. Vuelves al modo manual: usa el mando de aceleración.'); }
+  }
+  // mundo: pose del carro (avenida, curva o calle de la derecha) y cámara del conductor
+  if(D.state==='turning'){ const T=D.turn, u=Math.min(1,T.tau/T.dur), phi=Math.PI/2*u*u*(3-2*u); car.position.set(T.cx-T.R*Math.cos(phi),0,T.cz-T.R*Math.sin(phi)); car.rotation.y=-phi; if(wheelG) wheelG.rotation.z=-1.5*Math.sin(Math.PI*u); }
+  else { const [px,pz,h]=carPose(); car.position.set(px,0,pz); car.rotation.y=h; if(wheelG) wheelG.rotation.z*=.9; }
+  D.head=car.rotation.y; car.updateMatrixWorld();
+  wheels.forEach(w=>w.rotation.x-=D.v*dt/.34*(D.state==='drive'||D.state==='turning'?1:0));
+  if(D.state!=='boarding'){ const bob=reduceMotion?0:Math.sin(D.t*22)*.004*Math.min(1,Math.abs(D.v)/8); camera.position.copy(car.localToWorld(DRV.clone())); camera.position.y+=bob; }
+  // UI
+  const gear= D.v<0?'R':D.v>0?'D':'N'; const g=$('#dGear'); if(g.textContent!==gear) g.textContent=gear;
+  $('#dErr').textContent=D.quizErr+D.parkErr; $('#dDist').textContent=fmt(D.dist,0)+' m';
+  if(!D.tEnd&&D.t0) $('#dTime').textContent=mmss((performance.now()-D.t0)/1000);
+  dStatus();
+  D.uiT+=dt; if(D.uiT>=1/20){ D.uiT=0; drawCluster(); drawDriveGraph(); }
+}
+function carPose(){ return D.seg===2 ? [D.Xs+D.s,D.Zs,-Math.PI/2] : [2,-D.s,0]; }
+/* Tablero: velocímetro dentro del carro */
+function drawCluster(){
+  if(!cluster) return; const c=cluster.ctx, W=640, H=280; c.clearRect(0,0,W,H);
+  const gr=c.createLinearGradient(0,0,0,H); gr.addColorStop(0,'#0e1822'); gr.addColorStop(1,'#04080c'); c.fillStyle=gr; rr(c,0,0,W,H,30); c.fill(); c.strokeStyle='rgba(94,224,255,.35)'; c.lineWidth=3; rr(c,2,2,W-4,H-4,28); c.stroke();
+  const kmh=(D.v||0)*KMH, auto=D.cruise||D.state==='turning', rev=kmh<-.5;
+  const cx=W/2, cy=196, r=148, a0=Math.PI*.8, a1=Math.PI*2.2, f=clamp(Math.abs(kmh)/60,0,1);
+  c.lineCap='round'; c.lineWidth=14; c.strokeStyle='rgba(142,163,184,.18)'; c.beginPath(); c.arc(cx,cy,r,a0,a1); c.stroke();
+  if(f>0){ c.strokeStyle=rev?'#ffb547':'#5ee0ff'; c.beginPath(); c.arc(cx,cy,r,a0,a0+(a1-a0)*f); c.stroke(); }
+  c.textAlign='center'; c.textBaseline='alphabetic'; c.fillStyle='#f2f7fb'; c.font='700 112px "IBM Plex Mono", monospace'; c.fillText((rev?'−':'')+Math.round(Math.abs(kmh)),cx,176);
+  c.fillStyle='#5ee0ff'; c.font='700 26px "IBM Plex Mono", monospace'; c.fillText('KM/H',cx,212);
+  const gear= D.v<0?'R':D.v>0?'D':'N'; c.fillStyle='rgba(142,163,184,.14)'; rr(c,28,28,84,84,14); c.fill();
+  c.fillStyle= gear==='R'?'#ffb547':gear==='D'?'#5ee0ff':'#a6b8c9'; c.font='700 62px "IBM Plex Mono", monospace'; c.fillText(gear,70,94);
+  c.lineWidth=3; if(auto){ c.fillStyle='#5ee0ff'; rr(c,W-178,30,150,48,12); c.fill(); c.fillStyle='#05131c'; } else { c.strokeStyle='rgba(166,184,201,.6)'; rr(c,W-178,30,150,48,12); c.stroke(); c.fillStyle='#a6b8c9'; }
+  c.font='700 24px "IBM Plex Mono", monospace'; c.fillText(auto?'AUTO':'MANUAL',W-103,63);
+  c.fillStyle='#c9d6e2'; c.font='600 23px "IBM Plex Mono", monospace'; c.fillText(`v = ${fmt(D.v||0)} m/s · a = ${fmt(Math.abs(D.a||0)<.01?0:D.a)} m/s²`,cx,262);
+  cluster.tex.needsUpdate=true;
+}
+/* Panel: una sola gráfica a la vez, v(t) o x(t) */
+let dGraphMode='v';
+function setDGraph(m){ dGraphMode=m; $('#dgV').setAttribute('aria-pressed',String(m==='v')); $('#dgX').setAttribute('aria-pressed',String(m==='x')); if(D.trace) drawDriveGraph(); }
+$('#dgV').onclick=()=>{ sfx.click(); setDGraph('v'); }; $('#dgX').onclick=()=>{ sfx.click(); setDGraph('x'); };
+addEventListener('keydown',e=>{ if(S.mode==='drive'&&e.code==='KeyG'&&!e.repeat&&!quizOpen()&&!$('#drivePanel').hidden){ sfx.click(); setDGraph(dGraphMode==='v'?'x':'v'); } });
+function drawDriveGraph(){
+  const cv=$('#dGraph'); if(!cv||!D.trace) return; const t1=Math.max(30,D.t), t0=t1-30;
+  if(dGraphMode==='v') drawGraph(cv,{t0,t1,y0:-15,y1:45,scale:2,title:'v(t) · Velocidad',readout:`${fmt(D.v*KMH,0)} km/h`,yLabel:'v (km/h)',tLabel:'t (s)',series:[{pts:D.trace.filter(p=>p[0]>=t0-1),color:'#5ee0ff',width:3.5}],dots:[{t:D.t,y:D.v*KMH,color:'#5ee0ff'}],hlines:D.phase===1?[{y:32,label:'32 km/h',color:'rgba(255,181,71,.85)'}]:[]});
+  else { const xs=D.xtrace.map(p=>p[1]); drawGraph(cv,{t0,t1,y0:Math.min(0,...xs)-5,y1:Math.max(20,...xs)+10,scale:2,title:'x(t) · Posición en la ruta',readout:`x = ${fmt(D.x,0)} m`,yLabel:'x (m)',tLabel:'t (s)',series:[{pts:D.xtrace.filter(p=>p[0]>=t0-1),color:'#5ee0ff',width:3.5}],dots:[{t:D.t,y:D.x,color:'#5ee0ff'}]}); }
+}
+
+/* ---------- modal y toast ---------- */
+const modalEl=$('#modal');
+// Modo pregunta: fondo desenfocado, sin movimiento y con el resto de la interfaz inactiva (también por teclado)
+const quizOpen=()=>document.body.classList.contains('quiz-open');
+function setQuizMode(on){
+  document.body.classList.toggle('quiz-open',on); $('#backdrop').hidden=!on;
+  [...document.body.children].forEach(el=>{ if(el!==modalEl && el.id!=='backdrop' && el.tagName!=='SCRIPT') el.inert=on; });
+  if(on){ for(const k in keys) keys[k]=false; endPtr(); $('#tip').hidden=true; if(GR.charging) GR.charging=false;
+    if(D.hold){ D.hold.w=D.hold.s=false; } document.querySelectorAll('.pedal.on').forEach(b=>b.classList.remove('on')); }
+}
+function showModal(o){
+  const quiz=!!o.question;
+  modalEl.className='panel tone-'+(o.tone||'info')+(o.center||quiz?' center':''); modalEl.hidden=false; document.body.classList.add('modal-open');
+  setQuizMode(quiz);
+  modalEl.innerHTML=`<div class="eyebrow">${o.eyebrow||''}</div><h3>${o.title}</h3>${o.html?`<div class="m-body">${o.html}</div>`:''}${o.question?`<p class="m-q">${o.question}</p><div class="m-opts"></div><p class="m-fb"></p>`:''}<div class="m-actions"></div>`;
+  const acts=modalEl.querySelector('.m-actions');
+  const renderActions=list=>{ acts.innerHTML=''; list.forEach(ac=>{ const b=document.createElement('button'); b.className='btn'+(ac.ghost?' ghost':''); b.textContent=ac.label; b.onclick=()=>{ sfx.click(); hideModal(); ac.onClick&&ac.onClick(); }; acts.appendChild(b); }); const f=acts.querySelector('button'); if(f) f.focus({preventScroll:true}); };
+  if(o.options){ const boxEl=modalEl.querySelector('.m-opts'), fb=modalEl.querySelector('.m-fb');
+    o.options.forEach((op,i)=>{ const b=document.createElement('button'); b.className='m-opt'; b.innerHTML=`<span class="m-letter">${'ABCD'[i]}</span><span>${op.label}</span>`;
+      b.onclick=()=>{ if(op.correct){ b.classList.add('right'); boxEl.querySelectorAll('button').forEach(x=>x.disabled=true); fb.className='m-fb good'; fb.innerHTML=o.right||'¡Correcto!'; sfx.ok(); renderActions(o.afterRight||[]); }
+        else { b.classList.add('wrong'); b.disabled=true; fb.className='m-fb bad'; fb.innerHTML='<b>Respuesta incorrecta.</b> '+(op.why||'Inténtalo de nuevo.'); sfx.err(); o.onWrong&&o.onWrong(op); } };
+      boxEl.appendChild(b); }); }
+  renderActions(o.actions||[]);
+  if(o.onShow) o.onShow();
+}
+function hideModal(){ modalEl.hidden=true; modalEl.innerHTML=''; document.body.classList.remove('modal-open'); if(quizOpen()) setQuizMode(false); }
+let toastTimer=null;
+function toast(msg,ms=3200){ ms=Math.max(ms,1800+msg.length*45); /* tiempo suficiente para leer mensajes de orientación largos */ const t=$('#toast'); t.textContent=msg; t.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.hidden=true,ms); }
+
+/* ---------- modos ---------- */
+const S={mode:'menu',yaw:0,pitch:0}, V={yaw:0,pitch:0}; let lastMode=null;
+function hideAllUI(){ ['#menu','#guide','#params','#elevPanel','#summary','#floorDisp','#hint','#tip','#drivePanel','#speedo','#summary2','#sndBtn','#edgeArrow'].forEach(s=>$(s).hidden=true); hideModal(); resetGrab(); beacon.visible=false; $('#toast').hidden=true; $('#flash').classList.remove('on'); $('#fade').classList.remove('on');
+  lab.visible=false; elev.visible=false; city1.visible=false; city2.visible=false; car.visible=false; zone.visible=false; scene.background=DARK; scene.fog=null; hemi.intensity=1.1; D.state='off';
+  $('#hint').innerHTML='<kbd>W A S D</kbd> moverte · <kbd>Arrastrar</kbd> mirar · <kbd>Clic</kbd> interactuar'; }
+let R1=null;
+function enterMenu(){ hideAllUI(); S.mode='menu'; lab.visible=true; elev.visible=false; $('#menu').hidden=false; $('#menuBtn').hidden=true; $('#sceneChip').textContent='Menú principal'; E.state='off'; E.run=null; E.reset=null; scene.fog=null; $('#mTut').focus({preventScroll:true}); }
+function enterLab(){ audio(); hideAllUI(); buildSideScreens(); S.mode='lab'; lab.visible=true; elev.visible=false; scene.fog=null;
+  camera.position.set(0,1.6,1.4); S.yaw=0; S.pitch=-.06; $('#guide').hidden=false; $('#hint').hidden=false; $('#menuBtn').hidden=false; $('#sndBtn').hidden=false; walk.vx=walk.vz=0; $('#sceneChip').textContent='Tutorial · Laboratorio';
+  toast('Bienvenido al laboratorio de física. Sigue los pasos del panel.'); setStep(L.ok.every(Boolean)?0:L.step); }
+function enterElev(){ audio(); hideAllUI(); buildElevator(); S.mode='elev'; lab.visible=false; elev.visible=true; scene.fog=new THREE.Fog('#0b1119',8,26);
+  S.yaw=0; S.pitch=0; $('#menuBtn').hidden=false; $('#floorDisp').hidden=false; $('#sceneChip').textContent='Reto 1 · El ascensor';
+  Object.assign(E,{x:27,door:1,doorTarget:1,run:null,reset:null,trace:[],attempts:[],quizErr:0,verified:false,tEnd:null,shake:0,dirty:true,limitShown:false,state:'intro'});
+  $('#eAtt').textContent='0'; $('#eTime').textContent='0:00'; $('#eLimit').hidden=true; $('#eSpeed').hidden=true;
+  eIn.x0.value=0; eIn.v.value=1; eIn.t.value=10; syncElevOutputs(); setElevInputs(false);
+  const tk=++E.token;
+  toast('Estás en el piso 10. Para bajar al piso 1, el sistema te pide configurar el movimiento del ascensor.',4200);
+  setTimeout(()=>{ if(E.token!==tk||S.mode!=='elev') return; E.doorTarget=0; sfx.door(); },2000);
+  setTimeout(()=>{ if(E.token!==tk||S.mode!=='elev') return; $('#elevPanel').hidden=false; E.state='config'; E.t0=performance.now(); setElevInputs(true); drawElevGraph(); },3400);
+}
+$('#mTut').onclick=()=>{ sfx.click(); enterLab(); };
+$('#mR1').onclick=()=>{ sfx.click(); enterElev(); };
+$('#menuBtn').onclick=()=>{ sfx.click(); enterMenu(); };
+$('#eStart').onclick=onStart;
+$('#sRetry').onclick=()=>{ sfx.click(); enterElev(); };
+$('#sMenu').onclick=()=>{ sfx.click(); enterMenu(); };
+$('#sNext').onclick=()=>{ sfx.click(); enterDrive(); };
+$('#mR2').onclick=()=>{ sfx.click(); enterDrive(); };
+$('#s2Retry').onclick=()=>{ sfx.click(); enterDrive(); };
+$('#s2Menu').onclick=()=>{ sfx.click(); enterMenu(); };
+
+/* ---------- entrada ---------- */
+const keys={};
+addEventListener('keydown',e=>{ if(e.target.tagName==='INPUT'&&e.code.startsWith('Arrow')) return; if(S.mode==='drive'&&/^(Arrow|Space)/.test(e.code)) e.preventDefault(); keys[e.code]=true; });
+addEventListener('keyup',e=>{ keys[e.code]=false; });
+addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; });
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) for(const k in keys) keys[k]=false; });
+// menú principal: ↑/↓ recorren las opciones, Enter/Espacio entran (botones nativos)
+addEventListener('keydown',e=>{ if(S.mode!=='menu'||$('#menu').hidden) return; if(e.code!=='ArrowUp'&&e.code!=='ArrowDown') return; e.preventDefault(); audio();
+  const opts=[...document.querySelectorAll('#menu .opt:not(:disabled)')]; let i=opts.indexOf(document.activeElement);
+  i= i<0 ? 0 : (i+(e.code==='ArrowDown'?1:-1)+opts.length)%opts.length; opts[i].focus(); sfx.click(); });
+// sin menú contextual del navegador sobre la escena 3D
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+const ptr={look:false,active:null,lx:0,ly:0};
+const tip=$('#tip');
+canvas.addEventListener('pointerdown',e=>{ audio(); if(S.mode==='menu') return; try{ canvas.setPointerCapture(e.pointerId); }catch(_){}
+  ptr.lx=e.clientX; ptr.ly=e.clientY; setNdc(e);
+  if(S.mode==='lab' && e.button===0 && winHit()) return;
+  if(S.mode==='lab' && GR.held){ ptr.look=true; canvas.style.cursor='move'; if(e.button===0) GR.click={x:e.clientX,y:e.clientY,t:performance.now()}; return; }
+  const it= S.mode==='lab' ? pick() : null;
+  if(it && it.enabled()){ ptr.active=it; it.onDown(); canvas.style.cursor='grabbing'; } else { ptr.look=true; canvas.style.cursor='move'; if(it) toast(it.label(),2000); } });
+canvas.addEventListener('pointermove',e=>{ setNdc(e);
+  if(ptr.look){ S.yaw-=(e.clientX-ptr.lx)*.0045; S.pitch=clamp(S.pitch-(e.clientY-ptr.ly)*.0045,-1.2,1.2); if(S.mode==='elev'){ S.yaw=clamp(S.yaw,-1.4,1.4); S.pitch=clamp(S.pitch,-.7,.7); } if(S.mode==='drive'){ S.yaw=clamp(S.yaw,-1.7,1.7); S.pitch=clamp(S.pitch,-.6,.5); } ptr.lx=e.clientX; ptr.ly=e.clientY; tip.hidden=true; return; }
+  if(ptr.active){ ptr.active.onDrag(); return; }
+  if(S.mode==='lab'){ const it=pick(); if(it){ tip.hidden=false; tip.textContent=it.label(); tip.style.left=e.clientX+'px'; tip.style.top=e.clientY+'px'; canvas.style.cursor=it.enabled()?'grab':'not-allowed'; } else { tip.hidden=true; canvas.style.cursor='default'; } } });
+const endPtr=e=>{ if(ptr.active) ptr.active.onUp(); ptr.active=null; ptr.look=false; canvas.style.cursor='default';
+  if(GR.click && GR.held && e && e.type==='pointerup'){ const c=GR.click; if(Math.hypot(e.clientX-c.x,e.clientY-c.y)<6 && performance.now()-c.t<450) release(4.5); }
+  GR.click=null; };
+canvas.addEventListener('pointerup',endPtr); canvas.addEventListener('pointercancel',endPtr);
+canvas.addEventListener('pointerleave',()=>{ tip.hidden=true; });
+
+/* ---------- bucle ---------- */
+let clock=0, last=performance.now();
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now; clock+=dt;
+  if(S.mode==='menu'){ camera.position.set(.9,1.75,3.3); S.yaw=.16+.1*Math.sin(clock*.18); S.pitch=-.12; updateLab(dt); }
+  else if(S.mode==='lab') updateLab(dt);
+  else if(S.mode==='elev') updateElev(dt);
+  else if(S.mode==='drive') updateDrive(dt);
+  // vista amortiguada en el laboratorio (evita saltos al mirar); en las demás escenas, directa
+  if(S.mode==='lab' && lastMode==='lab'){ const k=1-Math.exp(-dt*22); V.yaw+=(S.yaw-V.yaw)*k; V.pitch+=(S.pitch-V.pitch)*k; } else { V.yaw=S.yaw+(S.mode==='drive'?D.head||0:0); V.pitch=S.pitch; } // en el carro, la mirada se suma al rumbo del vehículo
+  lastMode=S.mode;
+  camera.rotation.set(V.pitch,V.yaw,0);
+  renderer.render(scene,camera);
+  requestAnimationFrame(frame);
+}
+// demo inicial en la pantalla del menú
+L.trace=[]; for(let i=0;i<=60;i++){ const t=i/10; L.trace.push([t, t<1.5?.5:t<4.5?.5+.35*(t-1.5):1.55]); } L.recT=6; L.cartX=-1.6+1.55; L.prevX=L.cartX;
+document.fonts.ready.then(()=>{ labels.forEach(l=>l.redraw()); L.dirty=true; INC.dirty=true; ruler.lastO=null; });
+$('#loading').remove();
+enterMenu();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
