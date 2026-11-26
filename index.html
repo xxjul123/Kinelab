@@ -1800,7 +1800,8 @@ function updateAudio(dt){
 /* ---------- bucle ---------- */
 let clock=0, last=performance.now();
 function frame(now){
-  const dt=Math.max(0,Math.min(.05,(now-last)/1000)); // el primer cuadro puede traer una marca de tiempo anterior: nunca negativo last=now; clock+=dt;
+  const dt=Math.max(0,Math.min(.05,(now-last)/1000)); // el primer cuadro puede traer una marca de tiempo anterior: nunca negativo
+  last=now; clock+=dt;
   if(S.mode==='menu'){ camera.position.set(.9,1.75,3.3); S.yaw=.16+.1*Math.sin(clock*.18); S.pitch=-.12; updateLab(dt); }
   else if(S.mode==='lab') updateLab(dt);
   else if(S.mode==='elev') updateElev(dt);
